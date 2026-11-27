@@ -51,7 +51,8 @@
   :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
   .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  #c { position: fixed; left: 0; top: var(--film-top); width: 100vw; height: var(--film-h); display: block; background: var(--ink); }
+  #c { position: fixed; left: 0; top: var(--film-top); width: 100vw; height: var(--film-h); display: block; background: var(--ink); cursor: grab; touch-action: none; }
+  #c.grabbing { cursor: grabbing; }
 
   /* one recipe for every panel of text over the picture: the lower third, the tally and legend, the free-time meter */
   .panel { background: var(--scrim); -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); border-radius: 2px; text-shadow: var(--halo); }
@@ -209,7 +210,7 @@
   .stage.on { color: var(--bone); }
   .stage.on .n { color: var(--signal); }
   .stage:hover { color: var(--bone); }
-  .transport { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 14px; align-items: center; pointer-events: auto; }
+  .transport { display: grid; grid-template-columns: auto 1fr; grid-auto-flow: column; grid-auto-columns: auto; gap: 14px; align-items: center; pointer-events: auto; }
   .btn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--rule); background: rgba(8, 15, 10, 0.5); cursor: pointer; padding: 0; }
   .btn:hover { border-color: var(--signal); }
   .btn svg { width: 12px; height: 12px; fill: var(--bone); }
@@ -236,6 +237,7 @@
   .veil .go svg { width: 12px; height: 12px; fill: currentColor; }
   .veil .go:hover { filter: brightness(1.08); }
   .veil h2 { margin: 6px 0 0; font: 600 30px/1.1 var(--f-display); letter-spacing: -0.01em; text-wrap: balance; }
+  .veil .vhint { margin: -6px 0 0; font: 500 12px/1.5 var(--f-mono); color: var(--mist); letter-spacing: 0.04em; }
   .veil .vsub { margin: -8px 0 0; font: 500 14px/1.5 var(--f-body); color: var(--mist); text-transform: none; letter-spacing: 0; }
   .bar { height: 2px; background: var(--rule); overflow: hidden; }
   .bar i { display: block; height: 100%; width: 2%; background: var(--signal); box-shadow: 0 0 10px var(--signal); transition: width 0.3s; }
@@ -343,6 +345,7 @@
       <button class="btn" id="play" type="button" aria-label="Pause"><svg viewBox="0 0 12 12" id="playIcon"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></svg></button>
       <input type="range" id="scrub" min="0" max="100" step="0.01" value="0" aria-label="Film position">
       <div class="tc"><b id="tc" style="font-weight: 500">0:00 / 0:00</b><span>Illustrative scenario</span></div>
+      <button class="btn" id="resetView" type="button" aria-label="Reset view" title="Reset view (or double-click the picture)" hidden><svg viewBox="0 0 12 12"><path class="s" d="M2.4 6.2A3.6 3.6 0 1 0 3.5 3.4M3.4 1.2v2.4h2.4"/></svg></button>
       <button class="btn spd" id="speed" type="button" aria-label="Playback speed 1×">1×</button>
       <button class="btn" id="sound" type="button" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 12 12" id="soundIcon"><path d="M1 4.2h2.2l3.2-2.6v8.8L3.2 7.8H1z"/><path class="s" d="M8 4.3a2.4 2.4 0 0 1 0 3.4M9.4 2.8a4.4 4.4 0 0 1 0 6.4"/></svg></button>
     </div>
@@ -357,6 +360,7 @@
     <div class="bar"><i id="veilBar"></i></div>
     <p id="veilMsg">Loading</p>
     <button type="button" class="go" id="go" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z"/></svg>Start</button>
+    <p class="vhint" id="vhint" hidden>Drag the picture to look around; scroll or pinch to zoom.</p>
   </div>
 </div>
 <div class="start" id="start" hidden>
@@ -376,6 +380,6 @@
 </svg>
 
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
-<script type="module" src="js-8000205f90/main.js"></script>
+<script type="module" src="js-0725145f93/main.js"></script>
 
 </body></html>

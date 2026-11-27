@@ -2,8 +2,9 @@
 // intelligence layer (after the air, before bloom and depth of field), so they glow a little and blur with the shot. An
 // edge shows solid where it can be seen and dashed where something else hides it (the stack it waits in, a crane leg, a
 // truck); the far edges, hidden by the box itself, are left out. In a wide shot, where the box is a few dozen pixels
-// across, a faint cyan glow fills it too, drawn over everything, so it can be found at a glance among a thousand
-// others. One per set, posed each frame from that set's hero box (main.js); a pure function of the box and the camera.
+// across, a faint cyan glow fills it too, so it can be found at a glance among a thousand others: solid where the box
+// can be seen and hatched where something hides it, so a box buried in a stack reads as in the stack, not floating in
+// front of it. One per set, posed each frame from that set's hero box (main.js); a pure function of the box and the camera.
 import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -34,9 +35,27 @@ export function follow() {
   const all = new LineSegmentsGeometry().setPositions(edgesOn(63));
   const seen = new LineSegments2(all, mat(false)), hidden = new LineSegments2(all, mat(true));
   seen.frustumCulled = hidden.frustumCulled = false;
-  const fill = new THREE.Mesh(new THREE.BoxGeometry(2 * hx, y1 - y0, 2 * hz).translate(0, (y0 + y1) / 2, 0), new THREE.MeshBasicMaterial({
-    color: HERO, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false }));
-  group.add(fill, seen, hidden);
+  // the glow in two parts that split every pixel between them (the same depth offset as the edges): solid where the
+  // world is no nearer, and where it is, diagonal stripes on the box's own faces about 4 px apart (hatch: their period
+  // in meters, set from the box's size on screen)
+  const glow = (behind) => {
+    const m = new THREE.MeshBasicMaterial({ color: HERO, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, depthFunc: behind ? THREE.GreaterDepth : THREE.LessEqualDepth });
+    if (behind) {
+      m.userData.hatch = { value: 1 };
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uHatch = m.userData.hatch;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal; uniform float uHatch;')
+          .replace('void main() {', 'void main() {\n  if (fract((vLocal.x + vLocal.y + vLocal.z) / uHatch) > 0.5) discard;');
+      };
+      m.customProgramCacheKey = () => 'follow-hatch';
+    }
+    return new THREE.Mesh(new THREE.BoxGeometry(2 * hx, y1 - y0, 2 * hz).translate(0, (y0 + y1) / 2, 0), m);
+  };
+  const fill = glow(false), fillHid = glow(true);
+  fill.frustumCulled = fillHid.frustumCulled = false;
+  group.add(fill, fillHid, seen, hidden);
   const cache = new Map(), inv = new THREE.Matrix4(), c = new THREE.Vector3();
   const geoFor = (mask) => {
     if (!cache.has(mask)) { const p = edgesOn(mask); cache.set(mask, p.length ? new LineSegmentsGeometry().setPositions(p) : null); }
@@ -60,7 +79,9 @@ export function follow() {
       hidden.material.dashScale = px;
       seen.material.opacity = k; hidden.material.opacity = 0.7 * k;
       // the glow: full while the box is under 60 px long on screen, gone by 140
-      fill.material.opacity = 0.4 * k * (1 - ease(span(L20 * px, 60, 140))); fill.visible = fill.material.opacity > 0.002;
+      fill.material.opacity = fillHid.material.opacity = 0.4 * k * (1 - ease(span(L20 * px, 60, 140)));
+      fill.visible = fillHid.visible = fill.material.opacity > 0.002;
+      fillHid.material.userData.hatch.value = 4 * Math.SQRT2 / px;
     },
   };
 }

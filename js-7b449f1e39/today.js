@@ -170,11 +170,15 @@ export const dwell = {
 // the in-gate queue moves up a truck at a time (the first three drive on in turn); ours is fourth, clears the booth
 // and drives to block 4C. The RTG digs out the box (two rehandles, 15.6 and 17.6) and sets it on the chassis (20.4);
 // out on the inner road, through the radiation portal and OCR, and out of the gate at 27.6
-const ADV = [[1.0, 1.8], [3.4, 4.2], [6.0, 7.0]], LEAVE = [1.0, 3.4, 6.0, 9.6];
-const advanced = (t) => ADV.reduce((a, [t0, t1]) => a + ease(span(t, t0, t1)), 0);
+// the booth truck drives on at LEAVE; the one behind moves up DRAW later, as the leaver pulls away, and each truck
+// further back a BEAT after the one ahead, so the queue closes up like a real one and never runs into itself (bumpers
+// at least 3.7 m apart). The second leaver is past shot 2's camera by the cut at 4.2; ours reaches the booth at 7.05
+const LEAVE = [0.5, 2.45, 5.7, 9.6], DRAW = 0.35, BEAT = 0.2, UP = 1.0;
+// slots truck n0 has moved up by t: in move j it goes from slot n0 - j to n0 - j - 1
+const moved = (t, n0) => LEAVE.slice(0, Math.min(n0, 3)).reduce((a, t1, j) => { const t0 = t1 + DRAW + (n0 - j - 1) * BEAT; return a + ease(span(t, t0, t0 + UP)); }, 0);
 function queued(t, n0, P) {
-  if (n0 < LEAVE.length && t >= LEAVE[n0]) { const u = t - LEAVE[n0]; return P.queueS(0) + 9 * u * u / (u + 0.6); }
-  return P.queueS(Math.max(0, n0 - advanced(t)));
+  if (n0 < LEAVE.length && t >= LEAVE[n0]) { const u = t - LEAVE[n0]; return P.queueS(0) + 18 * u * u / (u + 0.5); }
+  return P.queueS(n0 - moved(t, n0));
 }
 const ROW = (r) => rtgRow(L.hero.row + r);
 const RTG_DIG = {

@@ -27,7 +27,8 @@ const sternX = (y) => -177.5 - 2.5 * THREE.MathUtils.clamp(y / 10, 0, 1);   // t
 
 function hullGeo() {
   const xs = []; for (let x = -180; x <= 183.01; x += x > 120 || x < -140 ? 2 : 6) xs.push(x);
-  const hs = [-3, 0.42, 0.58, 3.5, 6.5, 9.0, 1];   // the last height is the deck edge, set per station
+  // the boot-top's red shows 1.5 m above the water; the last height is the deck edge, set per station
+  const hs = [-3, 1.42, 1.58, 3.5, 6.5, 9.0, 1];
   const pos = [], col = [], idx = [], red = new THREE.Color('#6a2520'), hull = new THREE.Color('#1e2b35'), line = new THREE.Color('#c9cbc6');
   const nh = hs.length;
   for (const s of [-1, 1]) {
@@ -37,7 +38,7 @@ function hullGeo() {
       for (let j = 0; j < nh; j++) {
         const y = j === nh - 1 ? top : Math.min(hs[j], top - 0.3), xx = Math.max(x, sternX(y));
         pos.push(xx, y, s * half(xx, y));
-        const c = y < 0.5 ? red : y > top - 0.6 ? line : hull; col.push(c.r, c.g, c.b);
+        const c = y < 1.5 ? red : y > top - 0.6 ? line : hull; col.push(c.r, c.g, c.b);
       }
     }
     for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < nh - 1; j++) {
@@ -47,7 +48,7 @@ function hullGeo() {
   }
   // the transom: a flat face closing the stern
   const t0 = pos.length / 3;
-  for (let j = 0; j < nh; j++) for (const s of [-1, 1]) { const y = j === nh - 1 ? deckAt(-180) : hs[j], x = sternX(y); pos.push(x - 0.01, y, s * half(x, y)); const c = y < 0.5 ? red : hull; col.push(c.r, c.g, c.b); }
+  for (let j = 0; j < nh; j++) for (const s of [-1, 1]) { const y = j === nh - 1 ? deckAt(-180) : hs[j], x = sternX(y); pos.push(x - 0.01, y, s * half(x, y)); const c = y < 1.5 ? red : hull; col.push(c.r, c.g, c.b); }
   for (let j = 0; j < nh - 1; j++) { const a = t0 + j * 2, b = a + 1, c = a + 2, d = a + 3; idx.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -65,7 +66,15 @@ function deckGeo() {
 
 export function containerShip({ seed = 260419, hero = { bay: 35, row: 6, tier: 84 } } = {}) {
   const root = new THREE.Group(), rnd = K.mulberry(seed);
-  const hullMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 });
+  // at night the hull's own paint glows a little (lamps), as the deck lights and the harbor would light it, a little
+  // more toward the deck edge: unlit, the side away from the quay was lost in the black water
+  const hullMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3, emissive: '#ffffff', emissiveIntensity: 0 });
+  hullMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHullY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHullY = position.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHullY;')
+      .replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb * (0.45 + 0.55 * smoothstep(0.0, 10.0, vHullY));');
+  };
+  hullMat.customProgramCacheKey = () => 'ship-hull-glow';
   const hullMesh = new THREE.Mesh(hullGeo(), hullMat); hullMesh.castShadow = hullMesh.receiveShadow = true; root.add(hullMesh);
   const deck = new THREE.Mesh(deckGeo(), K.mat('#55605c', 0.85, 0.1)); deck.receiveShadow = true; root.add(deck);
   const W = K.mat('#e2e2dc', 0.6, 0.15), G = K.mat('#8d918f', 0.6, 0.35), D = K.mat('#2a2d2f', 0.7, 0.35), Y = K.mat('#c9a227', 0.55, 0.3), R = K.mat('#7a2a22', 0.6, 0.25);
@@ -178,7 +187,7 @@ export function containerShip({ seed = 260419, hero = { bay: 35, row: 6, tier: 8
     heroKey,
     // clear every slot for which fn(slot) is true (already discharged); the rest show
     work(fn) { for (const { im, list } of fields) { list.forEach((s, i) => im.setMatrixAt(i, fn(s) ? zero : s.m)); im.instanceMatrix.needsUpdate = true; } },
-    lamps(k) { lamp.color.set('#ffe2b0').multiplyScalar(k); win.color.set('#ffd9a0').multiplyScalar(k * 0.8); navR.color.set('#ff2a1a').multiplyScalar(0.5 + k); navG.color.set('#2aff6a').multiplyScalar(0.5 + k); },
+    lamps(k) { hullMat.emissiveIntensity = 1.2 * k; lamp.color.set('#ffe2b0').multiplyScalar(k); win.color.set('#ffd9a0').multiplyScalar(k * 0.8); navR.color.set('#ff2a1a').multiplyScalar(0.5 + k); navG.color.set('#2aff6a').multiplyScalar(0.5 + k); },
   };
   return api;
 }

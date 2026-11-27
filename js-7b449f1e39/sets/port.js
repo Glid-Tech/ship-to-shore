@@ -158,11 +158,18 @@ export function buildPort() {
 
   // ---------------------------------------------------------------- the discharge plan
   // when each deck slot comes off (minutes since all fast) and goes back on as an export. The cranes split the ship into
-  // runs of bays and each works its run west to east, a bay's top tier first and from the sea side in, a move every
-  // 2.4 min from 05:00; after an hour's pause it loads them back in the mirror order (last off, first on), so no two
-  // cranes ever meet. Crane 3 starts at 03:30 on bay 38's port side, lifts that hatch cover, works bay 35 down to the
-  // hero box (it hooks it at minute 780: the chapters do that lift), then the rest of its bays; in the mirror order the
-  // cover goes back on before bay 38's port side is loaded
+  // runs of bays and each works its run bay by bay, a bay's top tier first and from the sea side in, a move every
+  // 2.4 min from 05:00; after an hour's pause it loads them back in the mirror order (last off, first on). Crane 3 starts
+  // at 03:30 on bay 38's port side, lifts that hatch cover, works bay 35 down to the hero box (it hooks it at minute 780:
+  // the chapters do that lift), then the rest of its bays; in the mirror order the cover goes back on before bay 38's
+  // port side is loaded
+  // a crane is 28.8 m over its bogies and 40' bays two apart are 28 m, so neighbors never work them at once, and the two
+  // tractors under each crane but 3 share lane 12.5. The others go west to east from 05:00, except crane 2, which takes
+  // bay 30 before bay 26 (it's off 30 before crane 3 comes to bay 33), and crane 4, which starts on bay 50 at 05:20 and
+  // comes back for 46 while crane 3 is on bays 35 and 33. The late start is for the tractors: on time, crane 4 would
+  // reach bay 53 while crane 5 is still on bay 62, 31 m apart, and their rigs would run 6.5 m into each other (rigs
+  // need 37.5 m between cranes). Cranes stay 31 m apart or more (2.2 m between bogies), tractors at least 1.4 m
+  const ORDER = [null, [18, 22, 30, 26], null, [50, 53, 46, 55, 58], null], LATE = [0, 0, 0, 20, 0];
   const kOf = (bay) => Math.floor((bay - 1) / 4), zoneOf = (k) => (k <= 3 ? 0 : k <= 7 ? 1 : k <= 10 ? 2 : k <= 14 ? 3 : 4);
   const wx = (s) => L.ship.x - s.x, wz = (s) => L.ship.z - rowZ(s.row), floorY = (s) => WATER_Y + s.m.elements[13];
   const topFirst = (a, b) => b.tier - a.tier || wz(a) - wz(b);
@@ -180,8 +187,9 @@ export function buildPort() {
       timeline(port38, START - 90, HATCH[0]); timeline(before, HATCH[1] + 20, L.hook - 5); timeline(rest, L.hook + 7, L.hook + 7 + STEP * rest.length);
       list = [...port38, ...before, ...rest];
     } else {
-      list = zone.sort((a, b) => wx(a) - wx(b) || topFirst(a, b));
-      timeline(list, START, START + STEP * list.length);
+      const rank = (s) => (ORDER[c] ? ORDER[c].indexOf(s.bay) : wx(s)), t0 = START + LATE[c];
+      list = zone.sort((a, b) => rank(a) - rank(b) || topFirst(a, b));
+      timeline(list, t0, t0 + STEP * list.length);
     }
     const E = list[list.length - 1].dm + 60;
     for (const s of list) s.lm = 2 * E - s.dm;
@@ -397,7 +405,9 @@ export function buildPort() {
   const pad0 = sAt(RL.pad[0]), pad1 = sAt(RL.pad[1]);
   rails.add(K.makeTrack(lead, { tieStep: 0.75, step: 3, s1: pad0 }), K.makeTrack(lead, { embedded: true, step: 2, s0: pad0, s1: pad1 }), K.makeTrack(lead, { tieStep: 0.75, step: 6, s0: pad1 }));
   { const pad = new THREE.Mesh(new THREE.PlaneGeometry(14, RL.pad[1] - RL.pad[0] + 6).rotateX(-Math.PI / 2), K.overlay(K.groundMat('concrete'))); pad.position.set(RL.leadX, 0.012, (RL.pad[0] + RL.pad[1]) / 2); pad.receiveShadow = true; rails.add(pad); }
-  const train = makeTrain({ cars: 16, seed: 9 }); rails.add(train.group); train.place(dockPaths[1], 320);
+  // the parked train fits its track: two locomotives and ten well cars (259 m) from z 58 to its head at z 317, short of
+  // where the lead closes within 5 m of track 1 (track 1's arc length is z - 50)
+  const train = makeTrain({ cars: 10, seed: 9 }); rails.add(train.group); train.place(dockPaths[1], 317 - 50);
   K.freeze(rails);   // the parked train and the laid track never move
 
   // ---------------------------------------------------------------- high-mast lights over the quay and the yard

@@ -508,6 +508,9 @@ export function ribbon(path, width, { y = 0, step = 2, s0 = 0, s1 = path.length,
 }
 
 // ---------------------------------------------------------------- track
+// street track's rail tops stand 2.5 cm up, just proud of the pavement they're set in (an overlay() pad at 1.2 cm, site
+// concrete at 1.6), and its band, grooves and rails take a polygon offset twice overlay()'s, so they draw over that pavement
+const EMB_TOP = 0.025, over2 = (m) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
 const trackMats = new Map(), trackMat = (k, f) => (trackMats.has(k) ? trackMats.get(k) : (trackMats.set(k, f()), trackMats.get(k)));
 export function makeTrack(path, { embedded = false, ballast = true, tieStep = 0.6, s0 = 0, s1 = path.length, railColor = '#5a504a', step = 1.5 } = {}) {
   const g = new THREE.Group();
@@ -528,19 +531,23 @@ export function makeTrack(path, { embedded = false, ballast = true, tieStep = 0.
       const cx = s * (GAUGE / 2 + 0.035);
       for (const [px, py] of prof) {
         const off = cx + px;
-        pos.push(f.p.x + f.side.x * off, f.p.y + base + (embedded ? -RAIL_H + 0.004 : 0) + py, f.p.z + f.side.z * off);
+        pos.push(f.p.x + f.side.x * off, f.p.y + base + (embedded ? EMB_TOP - RAIL_H : 0) + py, f.p.z + f.side.z * off);
       }
       if (i < n - 1) { const m = prof.length; for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + (j + 1) % m, c = a + m, d = b + m; idx.push(a, c, b, b, c, d); } }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); clean(geo);
-    const r = new THREE.Mesh(geo, trackMat('rail' + railColor, () => new THREE.MeshStandardMaterial({ color: railColor, roughness: 0.38, metalness: 0.75 })));
+    const r = new THREE.Mesh(geo, embedded ? trackMat('rail-emb', () => over2(new THREE.MeshStandardMaterial({ color: '#9a9690', roughness: 0.3, metalness: 0.8 })))
+      : trackMat('rail' + railColor, () => new THREE.MeshStandardMaterial({ color: railColor, roughness: 0.38, metalness: 0.75 })));
     r.castShadow = !embedded; r.receiveShadow = true; g.add(r);
     pts.length = 0;
   }
   if (embedded) {
-    // the flangeway grooves and the dark concrete band of street track
-    const band = new THREE.Mesh(ribbon(path, 2.6, { y: 0.006, step: 3, s0, s1 }), mat('#3a3936', 0.85));
+    // the dark band of street track and its flangeway grooves, just above the pavement it's set in (an overlay() pad or
+    // site concrete, 1-2 cm up), with a stronger polygon offset than theirs so it wins in the long shots
+    const band = new THREE.Mesh(ribbon(path, 2.6, { y: EMB_TOP - 0.006, step: 3, s0, s1 }), trackMat('emb-band', () => over2(new THREE.MeshStandardMaterial({ color: '#2f2e2c', roughness: 0.85 }))));
     band.receiveShadow = true; g.add(band);
+    // a groove 6 cm wide inside each rail head (a unit-width ribbon whose profile sets the strip's offset)
+    for (const sd of [-1, 1]) { const c = 0.5 + sd * (GAUGE / 2 - 0.035); g.add(new THREE.Mesh(ribbon(path, 1, { y: EMB_TOP - 0.004, step: 3, s0, s1, profile: [[c - 0.03, 0], [c + 0.03, 0]] }), trackMat('emb-groove', () => over2(new THREE.MeshStandardMaterial({ color: '#121212', roughness: 0.95 }))))); }
   } else {
     const n = Math.floor((s1 - s0) / tieStep);
     const ties = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, TIE_H, 0.23), mat('#3b3029', 0.92), n);

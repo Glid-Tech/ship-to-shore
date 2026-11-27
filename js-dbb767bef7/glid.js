@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
 import * as AI from './ai.js';
-import { STORM } from './fleet.js';
+import { STORM, RADEN } from './fleet.js';
 import { drive, rail, carry } from './move.js';
 import { key } from './cranes.js';
 import { L, route, round } from './sets/port.js';
@@ -194,16 +194,20 @@ export const railCh = {
 // Stōrm spots the box at door 3 (custody passes, 0.0); its doors open and a forklift works the pallets onto the waiting
 // Rāden PAK (time-lapse: the first one out, then the last one on); the four units run in leader/follow, each holding its
 // gap with no coupler, over the grade crossing to the consignee, DC North. There the gaps open to the doors' spacing as
-// each unit eases to its own stop (21.2); all four lift their rail gear and turn in on their tires, one to a door, nose
-// to the dock by 27.3. The proof of delivery closes the record at 16:05 (26.4) while Stōrm backs away with the empty for
+// each unit eases to its own stop (21.2); all four lift their rail gear (seen close on the front unit, 21.0 to 23.0) and
+// turn in on their tires, one to a door, nose to the dock by 27.3. The proof of delivery closes the record at 16:05 (26.4) while Stōrm backs away with the empty for
 // an export load
 const FA = new K.Path([V(-12, 0, 3.4), V(-17, 0, 3.4), V(-21, 0, 4.3), V(-23.6, 0, 6.1), V(-24.8, 0, 6.4), V(-26.5, 0, 6.4)]);
 const FB = new K.Path([V(-2.2, 0, 3.0), V(4.8, 0, 3.0), V(8.1, 0, 3.3), V(9.8, 0, 4.3), V(10.1, 0, 5.2), V(10.1, 0, 6.0)]);
 // where the PAK waits: PAK0 is its front unit, which takes the last pallet (bed 15); the rear unit is three pitches back
 const PICK = FA.length - 0.58, PLACE = FB.length - 0.71, PAK0 = 9.45;
 // the split at DC North: where the PAK's front unit is after the cut (18.6, at 10 m/s), when the four stand at their
-// stops, when their rail gear is up and they turn in, and when they stand at the dock
-const SPLIT = { x: 162, stop: 21.2, go: 21.7, dock: 27.3 };
+// stops, their rail gear lifting (lift0 to lift1, slow enough to watch in the cutaway) before they turn in (go), and when
+// they stand at the dock
+// one shot from the whole site in to DC North's doors (cut away from while the rail gear lifts)
+const SITE = (t) => { const k = ease(span(t, 18.6, 26.6)); return cam(V(60, 105, 175).lerp(V(175, 21, 44), k), V(70, 0, -5).lerp(V(175, 1.2, -3), k), 40, { ...AERIAL, shadow: [V(70, 0, 0).lerp(V(175, 0, -2), k), 260 - 196 * k] }); };
+const CUTAWAY = [21.0, 23.0];
+const SPLIT = { x: 162, stop: 21.2, lift0: 21.35, lift1: 22.75, go: 22.85, dock: 27.3 };
 export const raden = {
   enter(S) { const X = S.transload; X.storm.root.visible = true; X.pak(PAK0); X.load(0); X.doors(0); X.crossing(0, false, 0); },
   act(t, S, ctx) {
@@ -218,7 +222,7 @@ export const raden = {
     // they keep that spacing all the way to the dock (one way, a door's spacing apart: they can't meet)
     let sU = X.way.stop;
     if (t < 18.6) X.pak(t < 12.6 ? PAK0 : track(t, [[12.6, 56, 6], [18.6, 132.8, 14]]));
-    else if (t < SPLIT.go) for (let u = 0; u < 4; u++) X.onRail(u, track(t, [[18.6, SPLIT.x - u * TL.pitch, 10], [SPLIT.stop, X.stopX[u]]]), 1 - ease(span(t, SPLIT.stop, SPLIT.go)));
+    else if (t < SPLIT.go) for (let u = 0; u < 4; u++) X.onRail(u, track(t, [[18.6, SPLIT.x - u * TL.pitch, 10], [SPLIT.stop, X.stopX[u]]]), 1 - ease(span(t, SPLIT.lift0, SPLIT.lift1)));
     else {
       // about 3.5 m/s through the turn, then easing to a stop at the dock
       sU = track(t, [[SPLIT.go, X.way.stop], [SPLIT.go + 1, X.way.turn + 0.2, 3.4], [SPLIT.go + 3.6, X.way.straight, 3.2], [SPLIT.dock, X.way.dock]]);
@@ -239,15 +243,16 @@ export const raden = {
     X.crossing(ctx.T, t >= 12.4 && t < 19.8, ease(span(t, 13.0, 13.8)) * (1 - ease(span(t, 18.8, 19.6))));
     const dz = track(t, [[19.8, 0], [26.4, 70, 11]]); X.truck.root.position.z = TL.z - 17.2 + dz; X.truck.roll(dz);
     // its block on the track, front unit to rear, until they turn off it; then each unit's way to its door, ahead of it
-    const o = sOf(-60);
-    X.link.userData.set(sOf(X.unitX[0] + 4.6) - o, env(t, 11.8, SPLIT.go + 0.5, 0.6), ctx.T, sOf(X.unitX[3] - 4.6) - o);
-    for (const w of X.ways) w.userData.set(w.userData.len, env(t, 19.8, SPLIT.dock + 0.5, 0.6), ctx.T, sU - X.way.stop);
+    // (both off in the rail-gear cutaway, on its cuts: from down at the rail they'd glow over the gear)
+    const o = sOf(-60), cutaway = t >= CUTAWAY[0] && t < CUTAWAY[1] ? 0 : 1;
+    X.link.userData.set(sOf(X.unitX[0] + 4.6) - o, cutaway * env(t, 11.8, SPLIT.go + 0.5, 0.6), ctx.T, sOf(X.unitX[3] - 4.6) - o);
+    for (const w of X.ways) w.userData.set(w.userData.len, cutaway * env(t, 19.8, SPLIT.dock + 0.5, 0.6), ctx.T, sU - X.way.stop);
   },
   chips: [
     { t0: 0.6, t1: 4.2, p: 'interpreter', k: 'Custody record', text: 'Door 3 · 15:15', sub: 'ship → crane → Stōrm → transload', at: (S) => over(S.transload.box, 0.6) },
     { t0: 10.2, t1: 12.4, p: 'optimizer', k: 'Pallet count', text: '16 of 16', sub: 'matched to the packing list', at: (S) => S.transload.bedAt(15).add(V(0, 1.6, 0)) },
     { t0: 12.6, t1: 16.2, p: 'conductor', k: 'Rāden PAK ×4', text: 'Leader/follow · up to 20,000 lb', sub: 'gaps held, no couplers', at: (S) => V(S.transload.pakX - 1.5 * TL.pitch, 3.6, TL.z) },
-    { t0: 21.4, t1: 25.0, p: 'conductor', k: 'DC North', text: 'Four units, four doors', sub: 'split up, nothing to uncouple', at: (S) => S.transload.dcAt.clone().add(V(0, 5.4, 11)) },
+    { t0: 23.2, t1: 26.0, p: 'conductor', k: 'DC North', text: 'Four units, four doors', sub: 'split up, nothing to uncouple', at: (S) => S.transload.dcAt.clone().add(V(0, 5.4, 11)) },
     { t0: 26.4, t1: 28.8, p: 'interpreter', k: 'Proof of delivery', text: '16:05 · record closed', sub: 'matched to the bill of lading', at: (S) => S.transload.dcAt.clone().add(V(0, 6.5, 2)) },
   ],
   shots: [
@@ -258,7 +263,10 @@ export const raden = {
     { t0: 12.6, t1: 18.6, follow: false, cam: (t) => cam(move(t, 12.6, 18.6, [V(116, 4.2, -16), V(113, 4.0, -14)]), V(92, 2.0, 7), 40, { ...YARD, shadow: [V(96, 0, 4), 50] }) },
     // then one shot from the whole site in to DC North's doors: Stōrm backs away with the empty at the left while the PAK
     // spreads out to the doors' spacing, and the four turn in, one to a door
-    { t0: 18.6, t1: 28.8, cam: (t) => { const k = ease(span(t, 18.6, 26.6)); return cam(V(60, 105, 175).lerp(V(175, 21, 44), k), V(70, 0, -5).lerp(V(175, 1.2, -3), k), 40, { ...AERIAL, shadow: [V(70, 0, 0).lerp(V(175, 0, -2), k), 260 - 196 * k] }); } },
+    { t0: 18.6, t1: CUTAWAY[0], cam: SITE },
+    // the cutaway: low by the front unit's leading rail gear as it swings up off the rail, the next unit beyond
+    { t0: CUTAWAY[0], t1: CUTAWAY[1], follow: false, cam: (t, S) => { const x = S.transload.stopX[0] + RADEN.gear[1]; return cam(move(t, CUTAWAY[0], CUTAWAY[1], [V(x + 3.4, 0.75, TL.z + 3.3), V(x + 3.0, 0.7, TL.z + 3.0)]), V(x - 0.6, 0.42, TL.z), 34, { ...CLOSE, shadow: [V(x - 2, 0, TL.z), 9] }); } },
+    { t0: CUTAWAY[1], t1: 28.8, cam: SITE },
   ],
 };
 

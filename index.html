@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>
+</head><body>
+<title>Ship to Shore · Glīd</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A 3D film: one import box from a ship at the berth through a container terminal as it works today, then the same box with Glīd: Stōrm from the crane's hook out on rail, Rāden to the line, orchestrated by EZRA-1SIX.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Sora:wght@400;500;600;700&display=swap">
+<style>
+  /* A film player: the canvas letterboxed near 2.2:1, the Glīd lockup and the elapsed timer in the top bar, the stage
+     rail (Today, With Glīd) and transport in the bottom bar, the chapter's lower third over the picture, the tally and
+     the EZRA-1SIX legend at the right, labels pinned to the world. */
+  :root {
+    --ink: #050806;            /* the bars and the page */
+    --forest: #172318;         /* Glīd forest */
+    --deep: #0e1610;
+    --signal: #00ca51;         /* Glīd signal green */
+    --sage: #7e9f73;
+    --bone: #eef1ea;
+    --mist: #a9b5a6;
+    --glass: rgba(8, 15, 10, 0.64);
+    --scrim: rgba(5, 8, 6, 0.4);  /* panels of text over the picture: thin enough that the film shows through */
+    --halo: 0 0 2px rgba(5, 8, 6, 0.95), 0 0 8px rgba(5, 8, 6, 0.75);  /* keeps panel text legible over the brightest daylight frames */
+    --rule: rgba(238, 241, 234, 0.16);
+    --p-interpreter: #bfe0ff;  /* GenAI / LLM */
+    --p-conductor: #00ca51;    /* Agentic AI */
+    --p-optimizer: #ffb547;    /* Applied AI */
+    --p-sentinel: #ff6a55;     /* Analytical AI */
+    --p-glid: #eef1ea;
+    --p-warn: #ff8f6b;
+    --p-money: #ff6a55;
+    /* Act I: the parties that hold or block the box */
+    --p-terminal: #a9c4de;
+    --p-carrier: #e3a7cb;
+    --p-cbp: #c3b5ff;
+    --p-trucker: #f0c46c;
+    --p-chassis: #d6cfa8;
+    --f-display: "Sora", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    --f-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+    --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --gx: max(16px, env(safe-area-inset-left, 0px));
+    --gxr: max(16px, env(safe-area-inset-right, 0px));
+    --film-top: 0px; --film-h: 100vh; --bar: 0px;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body { background: var(--ink); color: var(--bone); font: 15px/1.5 var(--f-body); overflow: hidden; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  #c { position: fixed; left: 0; top: var(--film-top); width: 100vw; height: var(--film-h); display: block; background: var(--ink); }
+
+  /* one recipe for every panel of text over the picture: the lower third, the tally and legend, the free-time meter */
+  .panel { background: var(--scrim); -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1); border-radius: 2px; text-shadow: var(--halo); }
+  .hud { position: fixed; inset: 0; pointer-events: none; padding-left: var(--gx); padding-right: var(--gxr); padding-block: 0; }
+  .hud::before, .hud::after { content: ""; position: absolute; left: 0; right: 0; pointer-events: none; }
+  .hud::before { top: 0; height: 150px; background: linear-gradient(rgba(5, 8, 6, 0.72), transparent); }
+  .hud::after { bottom: 0; height: 46%; background: linear-gradient(transparent, rgba(5, 8, 6, 0.82) 70%); }
+  .has-bars .hud::before { height: calc(var(--bar) + 110px); background: linear-gradient(var(--ink) var(--bar), rgba(5, 8, 6, 0.5) calc(var(--bar) + 1px), transparent); }
+  .has-bars .hud::after { height: calc(var(--bar) + 30%); background: linear-gradient(transparent, rgba(5, 8, 6, 0.3) calc(100% - var(--bar) - 1px), var(--ink) calc(100% - var(--bar))); }
+
+  /* top bar: lockup and the elapsed timer */
+  .top { position: absolute; left: var(--gx); right: var(--gxr); top: calc(env(safe-area-inset-top, 0px) + 14px); display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; z-index: 2; }
+  .has-bars .top { top: 0; height: var(--bar); align-items: center; }   /* the lockup and the timer centered in the bar */
+  .lockup { display: flex; align-items: center; gap: 12px; color: var(--bone); min-width: 0; margin-top: 4px; }
+  .has-bars .lockup { margin-top: 0; }
+  .lockup svg { height: 19px; width: auto; display: block; flex: none; color: var(--bone); }
+  .lockup .what { font: 500 11px/1.3 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mist); padding-left: 14px; margin-left: 2px; border-left: 1px solid var(--rule); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .timer { flex: none; display: grid; grid-template-columns: auto auto; grid-template-rows: repeat(3, auto); justify-content: end; transition: opacity 0.4s; }
+  .timer .now, .timer .ghost { grid-row: 1 / 4; display: grid; grid-template-rows: subgrid; justify-items: end; align-items: baseline; row-gap: 1px; }
+  .timer .now { grid-column: 2; }
+  .timer .ghost { grid-column: 1; padding-right: 16px; margin-right: 16px; border-right: 1px solid var(--rule); }
+  .timer .ghost[hidden] { display: none; }
+  .timer small { font: 500 10px/1.3 var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--sage); white-space: nowrap; }
+  .timer .v { font: 600 27px/1.1 var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; white-space: pre; color: var(--bone); }
+  .timer .ghost .v { font-size: 20px; color: var(--mist); }
+  .timer .v i { font-style: normal; font-weight: 500; font-size: 0.6em; color: var(--mist); margin: 0 0.32em 0 0.06em; }
+  .timer .v i:last-child { margin-right: 0; }
+  .timer .cal { display: flex; align-items: center; gap: 8px; font: 500 12px/1.4 var(--f-mono); color: var(--bone); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .timer .ghost .cal { color: var(--mist); }
+  .timer .rate { padding: 0 6px; border: 1px solid rgba(0, 202, 81, 0.45); border-radius: 2px; color: var(--signal); font: 600 10px/1.5 var(--f-mono); letter-spacing: 0.08em; visibility: hidden; }
+
+  /* the free-time and demurrage meter, under the timer */
+  .meter { position: absolute; right: 0; top: calc(100% + 12px); width: 270px; padding: 10px 12px 11px; display: grid; gap: 5px; text-align: left; }
+  .meter[hidden] { display: none; }
+  .meter .mh { display: flex; justify-content: space-between; align-items: baseline; font: 500 10px/1.3 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sage); }
+  .meter .mh b { color: var(--bone); font-weight: 600; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+  .mbar { position: relative; height: 7px; background: rgba(238, 241, 234, 0.1); }
+  .mbar i { position: absolute; right: 0; top: 0; bottom: 0; width: 100%; background: var(--signal); box-shadow: 0 0 8px rgba(0, 202, 81, 0.5); }
+  .mbar::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to right, transparent 0 calc(25% - 1px), var(--ink) calc(25% - 1px) 25%); }
+  .mbar.low i { background: var(--p-optimizer); box-shadow: 0 0 8px rgba(255, 181, 71, 0.5); }
+  .meter .ml { display: flex; justify-content: space-between; font: 500 9.5px/1.2 var(--f-mono); letter-spacing: 0.08em; color: var(--mist); text-transform: uppercase; }
+  .meter .ml b { color: var(--p-warn); font-weight: 600; }
+  .meter .mn { font: 500 11.5px/1.4 var(--f-body); color: var(--mist); }
+  .meter .mn em { color: var(--p-warn); font-style: normal; font-weight: 600; }
+
+  /* lower third */
+  .lower { position: absolute; left: var(--gx); bottom: calc(env(safe-area-inset-bottom, 0px) + 116px); box-sizing: border-box; width: min(600px, calc(100vw - var(--gx) - var(--gxr))); padding: 16px 20px 18px; z-index: 2; }
+  .has-bars .lower { bottom: calc(var(--bar) + 16px); }
+  .kicker { font: 600 12px/1 var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--signal); }
+  .kicker span { color: var(--mist); margin: 0 0.5em; }
+  .kicker em { font-style: normal; color: var(--mist); }
+  /* the type follows the picture's height as well as the window's width, so a short picture keeps most of its frame */
+  .tag { margin: 8px 0 0; font: 600 clamp(20px, min(2.5vw, calc(var(--film-h) * 0.037)), 34px)/1.12 var(--f-display); letter-spacing: -0.01em; text-wrap: balance; }
+  .challenge { margin: 12px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; font: 500 clamp(14px, calc(var(--film-h) * 0.0176), 16px)/1.45 var(--f-body); color: var(--bone); max-width: 60ch; text-wrap: pretty; }
+  .challenge span { font: 600 10.5px/1.6 var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--p-warn); white-space: nowrap; }
+  .challenge.good span { color: var(--signal); }
+  .lines { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 7px; }
+  .lines li { display: grid; grid-template-columns: 122px 1fr; gap: 12px; align-items: baseline; transition: opacity 0.45s, transform 0.45s; }
+  .lines li[data-state="off"] { display: none; }
+  .lines li[data-state="new"] { opacity: 1; }
+  .lines li[data-state="old"] { opacity: 0.62; }
+  .lines .pill { display: inline-flex; align-items: center; gap: 7px; font: 600 11px/1.5 var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--c); white-space: nowrap; }
+  .lines .pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); flex: none; }
+  .lines .txt { font: 500 clamp(14px, calc(var(--film-h) * 0.0176), 16px)/1.4 var(--f-body); min-width: 0; text-wrap: pretty; }
+
+  /* the tally (bottom right) and, in Act II, the EZRA-1SIX legend over it, on one panel like the lower third's */
+  .side { position: absolute; right: var(--gxr); bottom: calc(env(safe-area-inset-bottom, 0px) + 116px); display: grid; justify-items: end; gap: 16px; padding: 14px 18px 15px; z-index: 2; transition: opacity 0.5s; }
+  .has-bars .side { bottom: calc(var(--bar) + 16px); }
+  .tally { display: grid; grid-template-columns: repeat(4, auto); gap: 0 20px; }
+  .tally div { display: grid; justify-items: end; }
+  .tally b { font: 600 24px/1.05 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--bone); transition: color 0.6s; }
+  .tally b.hit { color: var(--signal); transition: none; }
+  .tally s { font: 500 12px/1.2 var(--f-mono); color: var(--mist); text-decoration-color: var(--p-warn); margin-right: 6px; }
+  .tally small { font: 500 9.5px/1.5 var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sage); }
+  .tally .tl { grid-column: 1 / -1; justify-self: end; font: 500 9.5px/1.4 var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mist); margin-bottom: 4px; }
+  .tally .tl b { font: inherit; color: var(--bone); }
+  .legend { justify-self: stretch; display: grid; gap: 7px; transition: opacity 0.5s; }
+  .legend .lh { margin: 0 0 2px; font: 600 10px/1.2 var(--f-mono); letter-spacing: 0.18em; color: var(--signal); }
+  .legend div { display: grid; grid-template-columns: 10px auto; column-gap: 10px; align-items: baseline; opacity: 0.42; transition: opacity 0.5s; color: var(--c); }
+  .legend div.on { opacity: 1; }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); align-self: center; }
+  .legend b { font: 600 13px/1.2 var(--f-display); color: var(--bone); }
+  .legend small { grid-column: 2; font: 500 10px/1.3 var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--c); }
+
+  /* labels pinned to the world */
+  .chips, .cards { position: absolute; left: 0; top: var(--film-top); width: 100%; height: var(--film-h); overflow: hidden; }
+  .chip { position: absolute; left: 0; top: 0; color: var(--c); visibility: hidden; will-change: transform, opacity; }
+  .chip .dot { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; box-shadow: 0 0 12px currentColor; }
+  .chip .stem { position: absolute; left: 0; bottom: 5px; width: 1px; height: var(--stem, 44px); background: linear-gradient(to top, currentColor, rgba(255, 255, 255, 0.2)); opacity: 0.75; }
+  .chip .box { position: absolute; left: -1px; bottom: calc(var(--stem, 44px) + 5px); white-space: nowrap; padding: 6px 11px 7px; background: var(--glass); border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 2px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .chip.flip .box { left: auto; right: -1px; }
+  .chip.warn .box, .chip.money .box { border-style: dashed; }
+  .chip .k { display: block; font: 600 9.5px/1.4 var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: currentColor; }
+  .chip b { display: block; font: 600 14px/1.25 var(--f-display); color: var(--bone); }
+  .chip.money b { font-family: var(--f-mono); color: var(--p-money); }
+  .chip small { display: block; font: 500 11px/1.35 var(--f-mono); color: var(--mist); }
+
+  /* title cards */
+  .card { position: absolute; left: var(--gx); right: var(--gxr); visibility: hidden; will-change: opacity, transform; }
+  .card .over { font: 600 12px/1.4 var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--signal); margin: 0; }
+  .card .over em { font-style: normal; color: var(--mist); margin: 0 0.45em; }
+  .card-title { bottom: 17%; max-width: 900px; }
+  .card-title .mark { display: flex; align-items: center; gap: 14px; }
+  .card-title .mark svg { height: 26px; width: auto; color: var(--bone); }
+  .card-title h1 { margin: 16px 0 0; font: 600 clamp(36px, 6.4vw, 92px)/0.98 var(--f-display); letter-spacing: -0.025em; text-wrap: balance; }
+  .card-title .sub { margin: 18px 0 0; font: 500 clamp(16px, 1.6vw, 21px)/1.4 var(--f-body); color: var(--mist); }
+  .card-quote { top: 50%; transform: translateY(-50%); max-width: 780px; }
+  .card-quote .big { margin: 12px 0 0; font: 600 clamp(28px, 3.8vw, 54px)/1.06 var(--f-display); letter-spacing: -0.02em; text-wrap: balance; }
+  .card-quote .sub { margin: 16px 0 0; font: 500 clamp(15px, 1.4vw, 19px)/1.5 var(--f-body); color: var(--mist); max-width: 54ch; }
+  .card-recap { top: 50%; transform: translateY(-50%); max-width: 980px; }
+  .card-recap .big { margin: 10px 0 0; font: 600 clamp(26px, 3.4vw, 48px)/1.08 var(--f-display); letter-spacing: -0.02em; text-wrap: balance; }
+  .card-recap .big b { font-family: var(--f-mono); font-weight: 600; color: var(--p-warn); letter-spacing: 0; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 2.4vw, 32px); margin-top: clamp(16px, 3vh, 28px); max-width: 860px; }
+  .stats div { border-top: 1px solid var(--rule); padding-top: 10px; }
+  .stats b { display: block; font: 600 clamp(22px, 2.6vw, 34px)/1.1 var(--f-mono); }
+  .stats small { display: block; margin-top: 4px; font: 500 11px/1.4 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mist); }
+  .card-recap .foot { margin: clamp(14px, 2.6vh, 24px) 0 0; font: 500 clamp(13px, 1.2vw, 16px)/1.5 var(--f-body); color: var(--mist); max-width: 70ch; }
+  .card-recap .foot em { font-style: normal; color: var(--bone); }
+  .card-compare { top: 50%; transform: translateY(-50%); max-width: 980px; }
+  .card-compare h2 { margin: 10px 0 0; font: 600 clamp(24px, 3vw, 42px)/1.1 var(--f-display); letter-spacing: -0.02em; }
+  .cmp { margin-top: clamp(14px, 2.6vh, 24px); width: 100%; max-width: 900px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .cmp th, .cmp td { text-align: left; padding: clamp(5px, 0.9vh, 9px) 16px clamp(5px, 0.9vh, 9px) 0; border-top: 1px solid var(--rule); vertical-align: baseline; }
+  .cmp thead th { border-top: 0; font: 600 10.5px/1.3 var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--sage); }
+  .cmp thead th.g { color: var(--signal); }
+  .cmp tbody th { font: 500 clamp(12px, 1.1vw, 15px)/1.35 var(--f-body); color: var(--mist); width: 38%; }
+  .cmp td { font: 600 clamp(14px, 1.35vw, 19px)/1.3 var(--f-mono); color: var(--bone); }
+  .cmp td small { display: block; font: 500 11px/1.35 var(--f-body); color: var(--mist); }
+  .cmp td.g { color: var(--signal); }
+  .card-compare .foot { margin: 12px 0 0; font: 500 12px/1.5 var(--f-body); color: var(--mist); max-width: 80ch; }
+  .card-end { top: 50%; transform: translateY(-50%); display: grid; gap: 12px; justify-items: start; max-width: 900px; }
+  .card-end .mark { display: flex; align-items: center; gap: 18px; color: var(--bone); }
+  .card-end .mark svg { height: clamp(34px, 5vw, 58px); width: auto; color: var(--bone); }
+  .card-end .tagline { margin: 6px 0 0; font: 600 clamp(20px, 2.6vw, 34px)/1.1 var(--f-display); letter-spacing: 0.04em; }
+  .card-end .tagline span { color: var(--signal); }
+  .card-end .unit { margin: 0; font: 500 13px/1.4 var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mist); }
+  .card-end .unit span { color: var(--signal); }
+  .card-end .credit { margin: 6px 0 0; max-width: 72ch; font: 500 12.5px/1.5 var(--f-body); color: var(--mist); }
+  .card-end .credit a { color: var(--bone); }
+  .card-end button { pointer-events: auto; margin-top: 8px; display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px 10px 14px; background: var(--signal); color: #04120a; border: 0; border-radius: 2px; font: 600 13px var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+
+  /* transport: stage rail by act, scrubber, time */
+  .bottom { position: absolute; left: var(--gx); right: var(--gxr); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); display: grid; gap: 8px; z-index: 3; }
+  .has-bars .bottom { bottom: max(env(safe-area-inset-bottom, 0px), calc((var(--bar) - 80px) / 2)); }
+  .stages { display: grid; grid-template-columns: 5fr 4fr; gap: 18px; pointer-events: auto; }
+  .act { display: grid; gap: 4px; min-width: 0; }
+  .actl { font: 600 9.5px/1 var(--f-mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--sage); }
+  .act[data-act="2"] .actl { color: var(--signal); }
+  .act .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .stage { position: relative; display: flex; gap: 7px; align-items: baseline; min-width: 0; text-align: left; background: none; border: 0; border-top: 2px solid var(--rule); padding: 7px 0 0; color: var(--mist); cursor: pointer; font: 500 11px/1.2 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+  .stage .n { color: var(--sage); flex: none; }
+  .stage .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stage .fill { position: absolute; left: 0; top: -2px; height: 2px; width: 0; background: var(--signal); box-shadow: 0 0 8px rgba(0, 202, 81, 0.6); }
+  .act[data-act="1"] .stage .fill { background: var(--bone); box-shadow: 0 0 8px rgba(238, 241, 234, 0.4); }
+  .stage.done .fill { width: 100%; opacity: 0.55; box-shadow: none; }
+  .stage.on { color: var(--bone); }
+  .stage.on .n { color: var(--signal); }
+  .stage:hover { color: var(--bone); }
+  .transport { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 14px; align-items: center; pointer-events: auto; }
+  .btn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--rule); background: rgba(8, 15, 10, 0.5); cursor: pointer; padding: 0; }
+  .btn:hover { border-color: var(--signal); }
+  .btn svg { width: 12px; height: 12px; fill: var(--bone); }
+  .btn svg .s { fill: none; stroke: var(--bone); stroke-width: 1.15; stroke-linecap: round; }
+  .btn[aria-pressed="false"] svg { opacity: 0.7; }
+  .btn[hidden] { display: none; }
+  .btn.spd { width: auto; min-width: 44px; padding: 0 10px; border-radius: 16px; font: 600 12px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--bone); }
+  .btn.spd.fast { border-color: rgba(0, 202, 81, 0.6); color: var(--signal); }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, var(--bone) var(--pct, 0%), var(--rule) var(--pct, 0%)); }
+  input[type="range"]::-moz-range-track { height: 2px; background: var(--rule); }
+  input[type="range"]::-moz-range-progress { height: 2px; background: var(--bone); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px; border-radius: 50%; background: var(--bone); border: 0; }
+  input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--bone); border: 0; }
+  .tc { font: 500 12px/1 var(--f-mono); color: var(--mist); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tc span { color: var(--sage); margin-left: 12px; letter-spacing: 0.04em; }
+
+  /* loading veil */
+  .veil { position: fixed; inset: 0; z-index: 10; background: var(--ink); display: grid; place-items: center; padding-left: var(--gx); padding-right: var(--gxr); padding-block: 24px; transition: opacity 0.9s; }
+  .veil.gone { opacity: 0; pointer-events: none; }
+  .veil-in { width: min(440px, 100%); display: grid; gap: 18px; }
+  .veil .lockup svg { height: 24px; }
+  .veil .go { justify-self: start; display: inline-flex; align-items: center; gap: 12px; margin-top: 4px; padding: 14px 24px 14px 20px; background: var(--signal); color: #04120a; border: 0; border-radius: 2px; font: 600 14px var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+  .veil .go svg { width: 12px; height: 12px; fill: currentColor; }
+  .veil .go:hover { filter: brightness(1.08); }
+  .veil h2 { margin: 6px 0 0; font: 600 30px/1.1 var(--f-display); letter-spacing: -0.01em; text-wrap: balance; }
+  .veil .vsub { margin: -8px 0 0; font: 500 14px/1.5 var(--f-body); color: var(--mist); text-transform: none; letter-spacing: 0; }
+  .bar { height: 2px; background: var(--rule); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 2%; background: var(--signal); box-shadow: 0 0 10px var(--signal); transition: width 0.3s; }
+  .veil p { margin: 0; font: 500 12px/1.5 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mist); min-height: 1.5em; }
+  .veil .err { text-transform: none; letter-spacing: 0; font: 500 14px/1.5 var(--f-body); color: var(--bone); }
+  .start { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(5, 8, 6, 0.35); }
+  .start button { display: inline-flex; align-items: center; gap: 12px; padding: 14px 22px 14px 18px; background: var(--signal); color: #04120a; border: 0; border-radius: 2px; font: 600 14px var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+  .start svg { width: 12px; height: 12px; fill: currentColor; }
+
+  @media (max-width: 900px) {
+    .legend { display: none; }
+    .lockup .what { display: none; }
+    .stage .l { display: none; }
+    .stage.on .l { display: inline; }
+    .act .row { grid-auto-columns: auto; justify-content: start; gap: 12px; }
+    .stage { padding-right: 4px; }
+    .lines li { grid-template-columns: 1fr; gap: 1px; }
+    .lines .txt { font-size: 15px; }
+    .lower { padding: 13px 16px 15px; }
+    .tally { gap: 0 12px; }
+    .tally b { font-size: 18px; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .timer .v { font-size: 19px; }
+    .timer .ghost { display: none; }
+    .meter { left: 0; width: auto; }   /* the full width under the top row */
+    .meter .mn { display: none; }
+    .lockup { gap: 9px; }
+    .lockup svg { height: 15px; }
+    .challenge { grid-template-columns: 1fr; gap: 2px; font-size: 14px; }
+    .tc span { display: none; }
+    .side { display: none; }
+    .chip b { font-size: 12.5px; }
+    .chip small { font-size: 10px; }
+    .cmp tbody th { width: 34%; }
+    .cmp td small { display: none; }
+  }
+  @media (max-height: 800px) {
+    .legend { gap: 5px; }
+    .legend small { display: none; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    .lines li[data-state="old"] { display: none; }
+    .challenge { display: none; }
+    .meter .mn { display: none; }
+  }
+  /* reduced motion (the OS setting, or ?reduce=1 in dev): main.js puts .reduce on the root */
+  .reduce :is(.lines li, .legend, .legend div, .veil, .bar i, .tally b, .timer, .side) { transition: none; }
+</style>
+
+<canvas id="c" aria-label="Ship to Shore, a 3D film"></canvas>
+
+<div class="hud" id="hud">
+  <header class="top">
+    <div class="lockup">
+      <svg viewBox="0 0 172 40" role="img" aria-label="Glīd"><use href="#glid-mark"/></svg>
+      <span class="what">Ship to Shore</span>
+    </div>
+    <div class="timer" id="timer">
+      <div class="ghost" id="tGhost" hidden><small>Today · at the door</small><b class="v" id="tGhostV" aria-hidden="true"></b><div class="cal" id="tGhostC" aria-hidden="true"></div></div>
+      <div class="now">
+        <small id="tLabel">Elapsed · since the ship tied up</small>
+        <b class="v" id="tVal" aria-hidden="true"></b>
+        <div class="cal"><span id="tRate" class="rate"></span><span id="tCal" aria-hidden="true"></span></div>
+      </div>
+      <div class="meter panel" id="meter" hidden>
+        <div class="mh"><span>Free time · 4 working days</span><b id="mLeft"></b></div>
+        <div class="mbar" id="mBar"><i id="mFill"></i></div>
+        <div class="ml"><span>Tue 03:00</span><span>Last Free Day <b>Fri</b></span></div>
+        <div class="mn" id="mNote"></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="lower panel" id="lower">
+    <div class="kicker" id="kicker"></div>
+    <h2 class="tag" id="tag"></h2>
+    <p class="challenge" id="challenge"><span id="challengeK">The challenge</span><em id="challengeText" style="font-style: normal"></em></p>
+    <ul class="lines" id="lines"></ul>
+  </section>
+
+  <div class="side panel" id="side">
+  <aside class="legend" id="legend" aria-label="EZRA-1SIX, four kinds of intelligence">
+    <p class="lh">EZRA-1SIX</p>
+    <div data-p="interpreter" style="--c: var(--p-interpreter)"><i></i><b>Interpreter</b><small>GenAI / LLM</small></div>
+    <div data-p="conductor" style="--c: var(--p-conductor)"><i></i><b>Conductor</b><small>Agentic AI</small></div>
+    <div data-p="optimizer" style="--c: var(--p-optimizer)"><i></i><b>Optimizer</b><small>Applied AI</small></div>
+    <div data-p="sentinel" style="--c: var(--p-sentinel)"><i></i><b>Sentinel</b><small>Analytical AI</small></div>
+  </aside>
+
+  <aside class="tally" id="tally" aria-label="Tally for this box"></aside>
+  </div>
+
+  <div class="chips" id="chips"></div>
+  <div class="cards" id="cards"></div>
+  <p class="sr" id="live" aria-live="polite"></p>
+
+  <footer class="bottom">
+    <nav class="stages" id="stages" aria-label="Stages of the film">
+      <div class="act" data-act="1"><span class="actl">Today</span><div class="row" id="act1"></div></div>
+      <div class="act" data-act="2"><span class="actl">With Glīd</span><div class="row" id="act2"></div></div>
+    </nav>
+    <div class="transport">
+      <button class="btn" id="play" type="button" aria-label="Pause"><svg viewBox="0 0 12 12" id="playIcon"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></svg></button>
+      <input type="range" id="scrub" min="0" max="100" step="0.01" value="0" aria-label="Film position">
+      <div class="tc"><b id="tc" style="font-weight: 500">0:00 / 0:00</b><span>Illustrative scenario</span></div>
+      <button class="btn spd" id="speed" type="button" aria-label="Playback speed 1×">1×</button>
+      <button class="btn" id="sound" type="button" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 12 12" id="soundIcon"><path d="M1 4.2h2.2l3.2-2.6v8.8L3.2 7.8H1z"/><path class="s" d="M8 4.3a2.4 2.4 0 0 1 0 3.4M9.4 2.8a4.4 4.4 0 0 1 0 6.4"/></svg></button>
+    </div>
+  </footer>
+</div>
+
+<div class="veil" id="veil">
+  <div class="veil-in">
+    <div class="lockup"><svg viewBox="0 0 172 40" role="img" aria-label="Glīd"><use href="#glid-mark"/></svg></div>
+    <h2>Ship to Shore</h2>
+    <p class="vsub">One import box through a container port, today and with Glīd.</p>
+    <div class="bar"><i id="veilBar"></i></div>
+    <p id="veilMsg">Loading</p>
+    <button type="button" class="go" id="go" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z"/></svg>Start</button>
+  </div>
+</div>
+<div class="start" id="start" hidden>
+  <button type="button" id="startBtn"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z"/></svg>Play the film</button>
+</div>
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <symbol id="glid-mark" viewBox="0 0 172 40" fill="currentColor">
+    <path d="M154.6,31.5c-2.9,0-5.8,0-8.7,0c-0.4,0-0.4,0-0.4-0.4c0-5.3,0-10.7,0-16c0-1.3,0-2.7,0-4c0-0.3,0-0.3,0.4-0.3c5.4,0,10.9,0,16.3,0c0.7,0,1.4,0.1,2.1,0.2c2.1,0.5,3.9,1.5,5.4,3.2c0.7,0.8,1.2,1.7,1.6,2.7c0.3,0.7,0.5,1.4,0.6,2.1c0.1,0.8,0.2,1.6,0.2,2.5c0,0.9-0.1,1.9-0.4,2.8c-0.5,1.9-1.4,3.6-2.9,4.9c-0.9,0.8-1.8,1.4-2.9,1.8c-1.2,0.5-2.4,0.7-3.7,0.6C159.6,31.5,157.1,31.5,154.6,31.5z M156,28.1c2.2,0,4.5,0,6.7,0c0.9,0,1.8-0.3,2.6-0.7c1.4-0.7,2.3-1.8,2.8-3.2c0.3-0.9,0.5-1.8,0.5-2.7c0-0.9-0.1-1.8-0.3-2.7c-0.3-0.9-0.7-1.7-1.3-2.4c-1.3-1.4-2.9-2.1-4.8-2.1c-4.3,0-8.6,0-12.9,0c-0.3,0-0.4,0-0.4,0.4c0,4.4,0,8.8,0,13.2c0,0.3,0,0.4,0.4,0.4C151.5,28.1,153.7,28.1,156,28.1z"/>
+    <path d="M75,31.5c-2.5,0-5,0-7.5,0c-0.7,0-1.4,0-2.1-0.2c-0.7-0.2-1.4-0.4-2.1-0.7c-0.9-0.4-1.8-1-2.6-1.7c-0.7-0.6-1.3-1.4-1.8-2.2c-0.4-0.7-0.8-1.5-1-2.4c-0.1-0.5-0.2-1.1-0.3-1.6c-0.1-0.7-0.1-1.4-0.1-2.1c0-1,0.2-2,0.5-3c0.4-1.5,1.1-2.8,2.2-3.9c0.8-0.9,1.8-1.6,2.8-2.1c0.8-0.4,1.5-0.7,2.4-0.8c0.6-0.1,1.3-0.2,1.9-0.2c5.5,0,10.9,0,16.3,0c0.3,0,0.3,0,0.3,0.3c0,0.9,0,1.9,0,2.8c0,0.3,0,0.3-0.3,0.3c-5.4,0-10.8,0-16.3,0c-0.7,0-1.3,0.1-1.9,0.3c-1.1,0.3-2.1,0.9-2.9,1.8c-0.6,0.7-1,1.5-1.3,2.4c-0.4,1.4-0.5,2.9-0.2,4.3c0.3,1.5,1,2.8,2.2,3.8c0.6,0.5,1.3,0.9,2.1,1.1c0.6,0.2,1.2,0.3,1.9,0.3c4.4,0,8.7,0,13.1,0c0.3,0,0.3,0,0.3-0.3c0-2.4,0-4.9,0-7.3c0-0.3,0-0.3,0.3-0.3c0.9,0,1.9,0,2.8,0c0.2,0,0.2,0.1,0.2,0.3c0,3.6,0,7.2,0,10.9c0,0.2-0.1,0.2-0.3,0.2C80.8,31.5,77.9,31.5,75,31.5z"/>
+    <path d="M110.2,31.5c-2.4,0-4.7,0-7.1,0c-0.7,0-1.4-0.1-2.1-0.3c-1.3-0.3-2.5-0.8-3.5-1.6c-0.8-0.6-1.3-1.4-1.7-2.4c-0.2-0.5-0.3-1.1-0.4-1.7c-0.2-0.8-0.1-1.5-0.1-2.3c0-4,0-8,0-12c0-0.4,0-0.4,0.4-0.4c0.9,0,1.8,0,2.6,0c0.4,0,0.4,0,0.4,0.4c0,4.1,0,8.3,0,12.4c0,0.3,0,0.5,0,0.8c0,0.8,0.2,1.6,0.8,2.3c0.3,0.4,0.8,0.7,1.2,0.9c1,0.4,2.1,0.5,3.2,0.5c4.6,0,9.2,0,13.7,0c0.1,0,0.2,0,0.2,0c0.2,0,0.2,0.1,0.2,0.2c0,1,0,2,0,3c0,0.1-0.1,0.2-0.2,0.2c-0.2,0-0.4,0-0.6,0C114.9,31.5,112.6,31.5,110.2,31.5C110.2,31.5,110.2,31.5,110.2,31.5z"/>
+    <path d="M132.4,21.2c0,3.3,0,6.7,0,10c0,0.3,0,0.3-0.3,0.3c-1,0-2,0-3,0c-0.2,0-0.3,0-0.3-0.3c0-6.7,0-13.5,0-20.2c0-0.2,0.1-0.3,0.3-0.3c1,0,2,0,3,0c0.2,0,0.3,0.1,0.3,0.3C132.4,14.4,132.4,17.8,132.4,21.2z"/>
+    <path d="M131.6,4.4c1.8,0,3.6,0,5.4,0c0.3,0,0.3,0,0.2,0.3c-0.1,0.4-0.3,0.9-0.4,1.3c-0.3,0.7-0.8,1.2-1.5,1.4c-0.3,0.1-0.7,0.1-1,0.1c-3.4,0-6.8,0-10.2,0c-0.3,0-0.3,0-0.2-0.3c0.2-0.6,0.4-1.2,0.6-1.7c0.3-0.6,0.9-1,1.6-1c0.5,0,1.1,0,1.6,0C129,4.4,130.3,4.4,131.6,4.4z"/>
+    <path d="M29.8,21.8c-0.6,0.8-1.1,1.5-1.7,2.2c-0.9,0.9-1.8,1.8-2.7,2.7c-0.2,0.2-0.5,0.3-0.8,0.3c-2.8,0-5.7,0-8.5,0c-0.8,0-1.4-0.5-1.9-0.9c-1.5-1.4-3-2.9-4.6-4.3c-1.1-1.1-2.2-2.2-3.7-2.8c-0.6-0.3-1.3-0.5-1.9-0.5c-1.1-0.1-2.3,0-3.4,0c-0.2,0-0.4,0-0.6,0C0.9,11.2,4.3,5.8,10.6,2.5c7.3-3.8,14.6-3.2,21.3,1.6c4.8,3.4,7.4,8.3,8,14.3c-0.3,0-0.4,0-0.6,0c-6.5,0-13,0-19.6,0c-0.6,0-0.6,0-0.6,0.7c0,0.7,0,1.4,0,2.1c0,0.7,0,0.7,0.7,0.7c3.1,0,6.2,0,9.4,0C29.3,21.8,29.4,21.8,29.8,21.8z M5.6,17.3c1.1,0.6,2.1,1.2,3.2,1.8c0,0,0.1-0.1,0.3-0.2c1.5-1.4,2.9-2.8,4.4-4.2c1-1,2.1-1.6,3.7-1.5c2.9,0.1,5.7,0,8.6,0c0.7,0,0.7,0,0.7-0.7c0-0.7,0-1.5,0-2.2c0-0.5-0.1-0.6-0.6-0.6c-3.1,0-6.2,0.1-9.3,0c-1.7,0-3.2,0.5-4.4,1.6C9.9,13.2,7.8,15.3,5.6,17.3z"/>
+    <path d="M0,21.9c0.2,0,0.4,0,0.6,0c0.8,0,1.7,0,2.5,0c0.9-0.1,1.7,0.3,2.3,0.9c1.6,1.5,3.1,3,4.7,4.4c1.1,1,2.2,2.1,3.6,2.8c0.6,0.3,1.2,0.5,1.8,0.5c3.1,0,6.2,0,9.3,0c0.8,0,1.5-0.3,2.1-0.7c1.4-0.9,2.4-2.2,3.5-3.4c1-1.2,2-2.4,3.1-3.6c0.5-0.6,1.2-0.9,2.1-0.9c1.2,0.1,2.4,0,3.6,0c0.3,0,0.4,0.1,0.4,0.4c-0.4,3.1-1.4,6-3.2,8.7c-1.3,1.9-2.8,3.6-4.6,5c-1.9,1.4-3.9,2.5-6.2,3.2c-1.7,0.5-3.4,0.9-5.1,0.9c-1.4,0-2.8-0.1-4.1-0.3c-2.4-0.3-4.5-1.1-6.6-2.3c-2.7-1.6-5-3.7-6.8-6.4c-1.4-2.1-2.3-4.3-2.8-6.7C0.2,23.5,0.1,22.7,0,21.9z"/>
+  </symbol>
+</svg>
+
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<script type="module" src="js/main.js"></script>
+
+</body></html>

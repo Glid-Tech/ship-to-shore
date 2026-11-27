@@ -244,14 +244,22 @@ export function dray({ color = '#e3e3de', trim = '#2b2e31', tint = null } = {}) 
   return { root, body, axles: [0, 4.6], fifth, paint: C, roll: roller(wheels), lamps: (k) => scaleLamps([head, amber, tail], k) };
 }
 // a 20' container chassis with twistlocks at its corners; origin under the tandem's center, kingpin forward
+// the chassis frame: a lighter, flatter gray than STEEL, which goes black on night asphalt from above; and its red and
+// white conspicuity tape (49 CFR 393.11), retroreflective, so a faint glow of its own picks it out at night
+const FRAME = K.mat('#767b7e', 0.6, 0.2);
+const tape = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0, emissive: c, emissiveIntensity: 0.3 });
+const TAPE = [tape('#c8231b'), tape('#e8e8e2')];
 export function chassis20() {
   const root = new THREE.Group(), b = new K.Build(), tail = lampMat('#ff2a1a');
   const zc = 2.25, hl = K.L20 / 2;
-  for (const s of [-1, 1]) b.span(STEEL, s * 0.5 - 0.08, 0.98, -1.2, s * 0.5 + 0.08, 1.3, 6.3);
-  for (let z = -1.0; z < 6.2; z += 1.2) b.span(STEEL, -1.2, 1.18, z - 0.06, 1.2, 1.3, z + 0.06);
-  for (const z of [zc - hl + 0.1, zc + hl - 0.1]) { b.span(STEEL, -1.22, 1.12, z - 0.18, 1.22, 1.34, z + 0.18); for (const s of [-1, 1]) b.box(DARK, 0.14, 0.12, 0.14, s * 1.12, 1.38, z); }
+  for (const s of [-1, 1]) b.span(FRAME, s * 0.5 - 0.08, 0.98, -1.2, s * 0.5 + 0.08, 1.3, 6.3);
+  for (let z = -1.0; z < 6.2; z += 1.2) b.span(FRAME, -1.2, 1.18, z - 0.06, 1.2, 1.3, z + 0.06);
+  for (const z of [zc - hl + 0.1, zc + hl - 0.1]) { b.span(FRAME, -1.22, 1.12, z - 0.18, 1.22, 1.34, z + 0.18); for (const s of [-1, 1]) b.box(DARK, 0.14, 0.12, 0.14, s * 1.12, 1.38, z); }
   for (const s of [-1, 1]) { b.span(DARK, s * 0.62 - 0.06, 0.25, 4.15, s * 0.62 + 0.06, 1.0, 4.27); b.span(DARK, s * 0.62 - 0.18, 0.22, 4.06, s * 0.62 + 0.18, 0.28, 4.36); }
   b.span(DARK, -1.15, 0.5, -1.28, 1.15, 0.68, -1.18); for (const s of [-1, 1]) b.box(DARK, 0.04, 0.55, 0.5, s * 0.82, 0.55, -1.05);
+  // tape: alternating 45 cm strips down each rail's outer face and across the rear bumper
+  for (const s of [-1, 1]) for (let k = 0, z = -1.15; z < 6.2; k++, z += 0.45) b.span(TAPE[k % 2], s * 0.58, 1.06, z, s * 0.595, 1.2, Math.min(z + 0.45, 6.25));
+  for (let k = 0, x = -1.15; x < 1.14; k++, x += 0.46) b.span(TAPE[k % 2], x, 0.53, -1.295, Math.min(x + 0.46, 1.15), 0.65, -1.28);
   b.mesh(root);
   const lb = new K.Build(); for (const s of [-1, 1]) lb.box(tail, 0.18, 0.12, 0.04, s * 0.9, 0.95, -1.27); lb.mesh(root, { cast: false });
   const wheels = []; for (const s of [-1, 1]) for (const z of [-0.62, 0.62]) for (const d of [0.62, 0.95]) wheels.push(wheel(root, s * d, 0.5, z, 0.5, 0.28));

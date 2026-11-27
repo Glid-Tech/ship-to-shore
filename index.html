@@ -99,6 +99,7 @@
   .meter .mn em { color: var(--p-warn); font-style: normal; font-weight: 600; }
 
   /* lower third */
+  .lower.panel { background: rgba(5, 8, 6, 0.3); }   /* the caption, a touch thinner than the other panels: 70% clear */
   .lower { position: absolute; left: var(--gx); bottom: calc(env(safe-area-inset-bottom, 0px) + 116px); box-sizing: border-box; width: min(600px, calc(100vw - var(--gx) - var(--gxr))); padding: 16px 20px 18px; z-index: 2; }
   .has-bars .lower { bottom: calc(var(--bar) + 16px); }
   .kicker { font: 600 12px/1 var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--signal); }
@@ -380,6 +381,6 @@
 </svg>
 
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
-<script type="module" src="js-0725145f93/main.js"></script>
+<script type="module" src="js-d8add0001f/main.js"></script>
 
 </body></html>

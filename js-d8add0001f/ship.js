@@ -155,9 +155,10 @@ export function containerShip({ seed = 260419, hero = { bay: 35, row: 6, tier: 8
       }
     }
   }
-  // the hero's own stack: the box itself is a separate object; nothing is stowed above it by the time its crane comes
+  // the hero's own slot: the box itself is a separate object. The boxes stowed over it stay in the load, so it waits
+  // inside a full stack when the ship ties up; crane 3 works bay 35 down to it before its hook (port.js)
   const heroKey = `${hero.bay}|${hero.row}|${hero.tier}`;
-  const load = slots.filter((s) => !(s.bay === hero.bay && s.row === hero.row && s.tier >= hero.tier));
+  const load = slots.filter((s) => !(s.bay === hero.bay && s.row === hero.row && s.tier === hero.tier));
   const groups = new Map();
   for (const s of load) { const g = (det(s) ? 'd' : 'l') + s.L; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); }
   const fields = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2), one = V(1, 1, 1), col = new THREE.Color(), p = new THREE.Vector3();

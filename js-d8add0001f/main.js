@@ -103,10 +103,43 @@ function enterChapter(i, natural) {
   curI = i;
 }
 
+// ---------------------------------------------------------------- the viewer's own view
+// drag the picture to swing the camera around what the shot looks at (yaw) and up or down (pitch, never lower than 2°
+// above level); wheel or pinch to move in and out (a factor on the shot's distance). It's an offset on the director's
+// camera and never film state: the next cut clears it, as do a double-click and the Reset view button
+const PHI_MIN = 0.08, PHI_MAX = Math.PI / 2 - 0.035;
+const view = { yaw: 0, pitch: 0, zoom: 1, shot: -1, phi0: 1 };
+const viewOn = () => view.yaw !== 0 || view.pitch !== 0 || view.zoom !== 1;
+function setView(yaw, pitch, zoom) {
+  view.yaw = yaw; view.pitch = THREE.MathUtils.clamp(pitch, PHI_MIN - view.phi0, PHI_MAX - view.phi0); view.zoom = THREE.MathUtils.clamp(zoom, 0.35, 3);
+  $('resetView').hidden = !viewOn(); dirty = true;
+}
+const resetView = () => setView(0, 0, 1);
+{
+  const ptrs = new Map(); let pinch0 = 0, zoom0 = 1;
+  const spread = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.classList.add('grabbing');
+    if (ptrs.size === 2) { pinch0 = spread(); zoom0 = view.zoom; }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 1) { const k = Math.PI / Math.max(1, canvas.clientHeight); setView(view.yaw - dx * k, view.pitch - dy * k, view.zoom); }
+    else if (ptrs.size === 2 && pinch0) setView(view.yaw, view.pitch, zoom0 * pinch0 / spread());
+  });
+  const drop = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0; if (!ptrs.size) canvas.classList.remove('grabbing'); };
+  canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
+  // a trackpad pinch arrives as a wheel with ctrlKey, in bigger steps
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); setView(view.yaw, view.pitch, view.zoom * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); }, { passive: false });
+  canvas.addEventListener('dblclick', resetView);
+}
+
 // ---------------------------------------------------------------- camera
-const _look = new THREE.Vector3();
+const _look = new THREE.Vector3(), _off = new THREE.Vector3(), _sph = new THREE.Spherical();
 function applyCam(sh, Tn) {
-  const dist = sh.p.distanceTo(sh.l);
+  let dist = sh.p.distanceTo(sh.l);
   camera.position.copy(sh.p);
   _look.copy(sh.l);
   if (!reduced && !sh.still) {
@@ -115,6 +148,13 @@ function applyCam(sh, Tn) {
     camera.position.x += (Math.sin(Tn * 0.53) + 0.5 * Math.sin(Tn * 1.31 + 1.7)) * a;
     camera.position.y += (Math.sin(Tn * 0.71 + 0.4) + 0.4 * Math.sin(Tn * 1.77)) * a * 0.6;
     _look.x += Math.sin(Tn * 0.37 + 2.1) * a * 0.5; _look.y += Math.sin(Tn * 0.61) * a * 0.3;
+  }
+  // the viewer's offset, about the look point
+  _sph.setFromVector3(_off.subVectors(camera.position, _look)); view.phi0 = _sph.phi;
+  if (viewOn()) {
+    _sph.theta += view.yaw; _sph.phi = THREE.MathUtils.clamp(_sph.phi + view.pitch, PHI_MIN, PHI_MAX); _sph.radius *= view.zoom;
+    camera.position.copy(_look).add(_off.setFromSpherical(_sph)); camera.position.y = Math.max(camera.position.y, 1.2);
+    dist = camera.position.distanceTo(_look);
   }
   camera.lookAt(_look);
   const k = Math.max(1, Math.pow(2.0 / filmAspect, 0.6));
@@ -136,12 +176,14 @@ function renderAt(Tn) {
   ctx.T = Tn; ctx.flash = 0; ctx.tm = tm;
   c.act(t, S, ctx);
   const shot = c.shots.find((s) => t >= s.t0 && t < s.t1) || c.shots[c.shots.length - 1];
+  const sid = ch.i * 100 + c.shots.indexOf(shot);
+  if (sid !== view.shot) { view.shot = sid; if (viewOn()) resetView(); }   // a cut goes back to the director's camera
   const sh = shot.cam(t, S, ctx);
   applyCam(sh, Tn);
   ctx.flash = 0;
   c.act(t, S, ctx);                 // again, so cards face this frame's camera
   applySky(sh.look ? look(sh.look) : c.look ? look(c.look) : dayLook(tm.hour), S[c.set]);
-  if (sh.shadow) sky.aim(sh.shadow[0], sh.shadow[1]);   // after the look, so the key comes from this frame's sun
+  if (sh.shadow) sky.aim(sh.shadow[0], sh.shadow[1] * THREE.MathUtils.clamp(view.zoom, 1, 2));   // a wider shadow map when pulled back   // after the look, so the key comes from this frame's sun
   sky.uniforms.uTime.value = Tn;
   sky.uniforms.uCloudT.value = Tn + (reduced ? 0 : tm.min * 0.25);   // clouds race with the clock, unless motion is reduced
   if (S[c.set].frame) S[c.set].frame(Tn, tm);
@@ -359,6 +401,7 @@ function play() { if (T >= TOTAL - 0.05) seek(0); playing = true; setPlayUI(); $
 function pause() { playing = false; setPlayUI(); dirty = true; }
 function seek(t) { seeking = true; T = THREE.MathUtils.clamp(t, 0, TOTAL - 0.001); trans = null; dirty = true; score.jump(); }
 $('play').addEventListener('click', () => (playing ? pause() : play()));
+$('resetView').addEventListener('click', resetView);
 $('startBtn').addEventListener('click', play);
 $('scrub').max = TOTAL.toFixed(2);
 $('scrub').addEventListener('pointerdown', () => { scrubbing = true; wasPlaying = playing; playing = false; });
@@ -476,13 +519,13 @@ async function boot() {
   const t0 = qs.has('t') ? +qs.get('t') : fromHash >= 0 ? chapterStart(fromHash) + 0.01 : 0;
   seek(t0); renderAt(T); seeking = false;
   veil(1, '');
-  if (qs.has('debug')) countShadows(), window.__film = { id: 'glid-port', S, seek, play, pause, setSpeed, get speed() { return speed; }, get T() { return T; }, renderer, camera, quality, chapterAt, CHAPTERS, renderAt, THREE, score, clock, sky, stats, hashAt };
+  if (qs.has('debug')) countShadows(), window.__film = { id: 'glid-port', S, seek, play, pause, setSpeed, get speed() { return speed; }, get T() { return T; }, renderer, camera, quality, chapterAt, CHAPTERS, renderAt, THREE, score, clock, sky, stats, hashAt, view, setView, resetView };
   const lift = () => { $('veil').classList.add('gone'); setTimeout(() => $('veil').remove(), 1200); };
   requestAnimationFrame(loop);
   if (qs.has('pause') || qs.has('t')) { lift(); setPlayUI(); dirty = true; return; }
   // browsers hold sound until a press, so the film waits for one: Start lifts the veil and plays, music and all
   $('veilMsg').textContent = 'Ready';
-  const go = $('go'); go.hidden = false; go.focus({ preventScroll: true });
+  const go = $('go'); go.hidden = false; $('vhint').hidden = false; go.focus({ preventScroll: true });
   go.addEventListener('click', () => { score.unlock(); lift(); play(); }, { once: true });
 }
 setPlayUI();

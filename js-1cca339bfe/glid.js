@@ -28,10 +28,20 @@ const once = (k, f) => (memo.has(k) ? memo.get(k) : (memo.set(k, f()), memo.get(
 // the arc length s in [lo, hi] at which f(s) reaches v (f increasing)
 function solve(f, lo, hi, v) { for (let k = 0; k < 48; k++) { const m = (lo + hi) / 2; if (f(m) < v) lo = m; else hi = m; } return (lo + hi) / 2; }
 
-// Stōrm's road in the port: in along lane 17 under the cranes, up the central road, east on the inner road and onto the
-// rail pad at the lead (x 160), heading inland
+// Stōrm's road in the port: in along lane 17 under the cranes, up the central road and east on the inner road, then a
+// 9 m turn onto the rail pad that comes out tangent to Port Lead 1, and on along the lead's own center. So where it
+// stops on the pad its rail gear comes down on the rails, and it leaves the pad on rail from the same pose
 const R = L.roads, RL = L.rail, PAD_Z = 413;
-const ROAD = route(round([[-210, L.lanes[2]], [R.north, L.lanes[2]], [R.north, R.east], [RL.leadX, R.east], [RL.leadX, 440]], 9));
+const ROAD = (() => {
+  const lead = new K.Path(RL.lead.map(([x, z]) => V(x, 0, z))), r = 9, z0 = solve((s) => lead.at(s).p.z, 0, lead.length, R.east);
+  // the turn ends on the lead at sj, where a 9 m arc tangent to it there starts tangent to the inner road
+  const sj = solve((s) => { const f = lead.at(s); return f.p.z + r * Math.sin(f.yaw) - r; }, z0, z0 + 40, R.east), f = lead.at(sj);
+  const cx = f.p.x - r * Math.cos(f.yaw), cz = R.east + r;
+  const pts = route(round([[-210, L.lanes[2]], [R.north, L.lanes[2]], [R.north, R.east], [cx, R.east]], 9)).curve.points;
+  for (let i = 1; i < 8; i++) { const a = Math.PI / 2 + (f.yaw - Math.PI / 2) * i / 8; pts.push(V(cx + r * Math.cos(a), 0, cz - r * Math.sin(a))); }
+  for (let s = sj; s < sj + 40; s += 2) pts.push(lead.at(s).p.clone());
+  return new K.Path(pts);
+})();
 // the stops, found once: under crane 3 (its box slot at the crane's x), on the pad (on the road, then on the lead)
 const stops = (P) => once('stops', () => {
   const st = P.storm, slotX = (s) => { drive(st, ROAD, s); st.slot.updateWorldMatrix(true, false); return _p.setFromMatrixPosition(st.slot.matrixWorld).x; };
@@ -161,18 +171,27 @@ export const storm = {
 // it rolls onto the pad and stops; the rail gear drops and Stōrm runs out on Port Lead 1 under track authority, past
 // the gate and its queue (gateOut at 13.2), and on inland (the clock races, so the run is shown at a believable pace)
 const railKeys = (s) => once('railKeys', () => [[6.0, s.lead], [13.2, s.gate], [24, s.run, 16]]);
+// the gear comes down in the close-up (from 3.2): a beat stowed, then it swings down and sits on the railhead
+const GEAR = [3.6, 5.4];
+// the close-up, in Stōrm's own frame (+z forward, +x its right): low off its front right corner, between the hub
+// motors' drums, the street track's railheads running in under its nose as the front wheelset swings down onto them
+const gearCam = (t, S) => {
+  const r = S.port.storm.root, w = (x, y, z) => (r.updateWorldMatrix(true, false), r.localToWorld(V(x, y, z)));
+  return cam(move(t, 3.2, 6.0, [w(2.55, 0.53, 6.7), w(2.3, 0.48, 6.1)]), w(0.2, 0.22, 2.75), 30, { ...CLOSE, shadow: [w(0, 0, 2.4), 8] });
+};
 export const railCh = {
   enter(S) { const P = S.port; P.reset(); P.storm.root.visible = true; marks(S); },
   act(t, S, ctx) {
     const P = S.port, st = P.storm, M = marks(S), s = stops(P);
     P.life(t, ctx);
     let sl = s.lead;
-    if (t < 6.0) { drive(st, ROAD, track(t, [[0, s.pad - 24, 7], [2.8, s.pad]])); st.gear(ease(span(t, 3.0, 5.2))); }
+    if (t < 6.0) { drive(st, ROAD, track(t, [[0, s.pad - 24, 7], [2.8, s.pad]])); st.gear(ease(span(t, GEAR[0], GEAR[1]))); }
     else { sl = track(t, railKeys(s)); rail(st, P.lead, sl, { y: rideY(P, sl) }); st.gear(1); }
     carry(P.box, st.slot);
-    // the authority lights the lead ahead, then follows Stōrm as a block; the queue it skips; the sensors' sweep ahead
+    // the authority lights the lead ahead once the gear is down (not in the close-up: from down at the rail it would
+    // wash over the gear), then follows Stōrm as a block; the queue it skips; the sensors' sweep ahead
     const s0 = s.lead - 4;
-    M.lead.userData.set(M.lead.userData.len * ease(span(t, 3.0, 5.4)), env(t, 3.0, 24, 0.5), ctx.T, Math.max(-1, sl - 14 - s0));
+    M.lead.userData.set(M.lead.userData.len * ease(span(t, 6.0, 8.0)), env(t, 6.0, 24, 0.5), ctx.T, Math.max(-1, sl - 14 - s0));
     M.queue.userData.set(env(t, 8.8, 13.6, 0.6) * 0.9, ctx.T);
     lift(ctx.camera, M.lead);
     const f = P.lead.frame(sl + 26);
@@ -184,7 +203,9 @@ export const railCh = {
     { t0: 13.4, t1: 18.0, p: 'conductor', k: 'Out of the port', text: 'On rail, no gate visit', sub: 'handoffs: still 2', at: (S) => over(S.port.box, 1.2) },
   ],
   shots: [
-    { t0: 0, t1: 6.0, cam: (t) => cam(move(t, 0, 6.0, [V(184, 7, 434), V(181, 6.4, 430)]), V(158, 1.6, 408), 40, { ...YARD, shadow: [V(160, 0, 410), 40] }) },
+    // Stōrm turns off the inner road onto the pad and stops on the street track; then close on its front rail gear
+    { t0: 0, t1: 3.2, cam: (t) => cam(move(t, 0, 3.2, [V(184, 7, 434), V(182.2, 6.6, 431.6)]), V(158, 1.6, 408), 40, { ...YARD, shadow: [V(160, 0, 410), 40] }) },
+    { t0: 3.2, t1: 6.0, follow: false, cam: gearCam },
     { t0: 6.0, t1: 13.2, cam: (t) => cam(move(t, 6.0, 13.2, [V(224, 48, 546), V(212, 43, 528)]), V(138, 0, 458), 40, { ...AERIAL, shadow: [V(130, 0, 470), 110] }) },
     { t0: 13.2, t1: 24, cam: (t, S) => { const q = at(S.port.storm.root, 0); return cam(q.clone().add(V(-120, 130, -170)), q.add(V(0, 0, 110)), 36, { ...AERIAL, shadow: [q, 220] }); } },
   ],

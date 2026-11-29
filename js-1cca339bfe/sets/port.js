@@ -35,7 +35,8 @@ export const L = {
   // the gate: in-lanes (inbound, heading -z) on the west half, out-lanes on the east; the queue backs up the access road
   // from the booths (a truck's rear axle at z 451.6 puts its cab at the window), one truck every 21 m
   gate: { z0: 425, z1: 470, x: 90, inLanes: 6, outLanes: 4, pitch: 6.2, booth: 451.6, slot: 21, inLane: 2, outLane: 7 },
-  rail: { onDock: [318, 326, 334], leadX: 160, pad: [392, 422] },
+  // the lead's center (x, z): off the east track, round to x 160, through the pad and inland (Stōrm's road joins it)
+  rail: { onDock: [318, 326, 334], leadX: 160, pad: [392, 422], lead: [[334, 50], [334, 300], [322, 336], [268, 362], [196, 375], [165, 388], [160, 404], [160, 600], [160, 1400]] },
   next: { cranes: [-470, -530, -590, 470, 530, 590], blocks: [-500, 520] },
   // the minute crane 3 hooks the box (the same in both acts: it's the same call)
   hook: 780,
@@ -400,7 +401,7 @@ export function buildPort() {
   const dockPaths = RL.onDock.map((x) => line(x, 50, x, 330));
   dockPaths.forEach((p, i) => { if (i < 2) rails.add(K.makeTrack(p, { tieStep: 0.75, step: 3 })); });
   // the lead: off the east track, round to x 160, through the pad (street track, where Stōrm mounts) and inland
-  const lead = new K.Path([V(334, 0, 50), V(334, 0, 300), V(322, 0, 336), V(268, 0, 362), V(196, 0, 375), V(165, 0, 388), V(RL.leadX, 0, 404), V(RL.leadX, 0, 600), V(RL.leadX, 0, 1400)]);
+  const lead = new K.Path(RL.lead.map(([x, z]) => V(x, 0, z)));
   const sAt = (z) => { let lo = 0, hi = lead.length; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (lead.at(m).p.z < z) lo = m; else hi = m; } return lo; };
   const pad0 = sAt(RL.pad[0]), pad1 = sAt(RL.pad[1]);
   rails.add(K.makeTrack(lead, { tieStep: 0.75, step: 3, s1: pad0 }), K.makeTrack(lead, { embedded: true, step: 2, s0: pad0, s1: pad1 }), K.makeTrack(lead, { tieStep: 0.75, step: 6, s0: pad1 }));

@@ -6,7 +6,7 @@ import * as K from './kit.js';
 import * as AI from './ai.js';
 import { haul, carry } from './move.js';
 import { key } from './cranes.js';
-import { L, HERO, laneX, rtgRow, RTG_LANE } from './sets/port.js';
+import { L, HERO, laneX, rtgRow, RTG_LANE, JOIN } from './sets/port.js';
 import { V, cam, move, track, AERIAL, CRANE, YARD, CLOSE } from './shots.js';
 import { billableDays, demurrageOn, money } from './clock.js';
 
@@ -221,13 +221,24 @@ export const gate = {
   ],
 };
 
-// ---------------------------------------------------------------- 6 recap: up the access road to the transload door
+// ---------------------------------------------------------------- 6 recap: out of the gate and into the traffic
+// the dray leaves the gate at 20 m/s and brakes into the back of its lane's stop-and-go (traffic.js), then holds its place
+// JOIN.gap m behind the last vehicle there as the clock runs on: free of the yard, stuck on the road. Its front closes
+// on that place C(t) along a cubic that starts at its speed and lands on C with no step in speed, never past it
+const FRONT = 6.58;   // the dray's front bumper, ahead of its rear tandem
+function joinFront(t, T0, P) {
+  const C = (u) => P.traffic.behind(L.gate.outLane, T0 + u, JOIN.gap), h0 = 490 + FRONT, G = C(0) - h0, m0 = 20 - (C(0.05) - C(0)) / 0.05, tj = 2 * G / m0;
+  if (t >= tj) return C(t);
+  const x = t / tj, x2 = x * x, x3 = x2 * x;
+  return C(t) - (2 * x3 - 3 * x2 + 1) * G + (x3 - 2 * x2 + x) * tj * m0;
+}
 export const recap = {
   enter(S) { const P = S.port; P.reset(); P.truckRig.visible = true; },
   act(t, S, ctx) {
     const P = S.port;
     P.life(t, ctx);
-    haul(P.truck, P.chassis, P.routes.out, track(t, [[0, outZ(P, 490), 20], [6.0, outZ(P, 1600)]]));
+    // the way out runs straight up lane 7 from well before z 490, so arc length goes with z there
+    haul(P.truck, P.chassis, P.routes.out, outZ(P, 490) + joinFront(t, ctx.T - t, P) - FRONT - 490);
     carry(P.box, P.chassis.slot);
   },
   shots: [{ t0: 0, t1: 12, cam: (t, S) => { const q = at(S.port.truck.root, 0); return cam(q.clone().add(V(-140, 120 + t * 4, -150)), q.clone().add(V(0, 2, 30)), 36, { ...AERIAL, shadow: [q, 200] }); } }],

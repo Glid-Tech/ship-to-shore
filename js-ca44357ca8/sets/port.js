@@ -14,6 +14,8 @@ import { containerShip, rowZ } from '../ship.js';
 import { stsCrane, rtg, key } from '../cranes.js';
 import { makeTrain } from '../train.js';
 import { haul, carry } from '../move.js';
+import { buildTraffic } from '../traffic.js';
+import { CUES, STARTS } from '../cues.js';
 
 export const WATER_Y = -4.5;
 // where things are; film.js reads these
@@ -98,6 +100,9 @@ export function workCycle(u, tzShip, hShip, tzLane, hLane = K.CH + 1.34, high = 
   const trolley = key(u, [[0, tzLane], [0.06, tzLane], [0.3, tzShip], [0.6, tzShip], [0.82, tzLane], [1, tzLane]]);
   return { trolley, hoist, carrying: u >= 0.45 && u < 0.93 };
 }
+// the dray joins the back of the outbound traffic in its out-lane in the recap: a gap behind the tail it holds, and how
+// far up the road that place is when the recap begins
+export const JOIN = { gap: 3.5, ahead: 55 };
 // cab colors; none darker than a mid navy, or it reads as a black hole at night under the gate canopy
 const TRUCKS = ['#e3e3de', '#9b1c1c', '#36639a', '#5a6168', '#c9c9c4', '#6b7378', '#b8552a', '#4d7a49', '#ece9e0', '#8a3343'];
 
@@ -396,6 +401,23 @@ export function buildPort() {
   const truckRest = (i) => { const h = truckHome[i]; if (h[0] === 'q') truckQueued(i, h[1], h[2], h[3], h[4]); else truckPose(i, (tr, tl) => park(tr, tl, h[1], h[2], h[3]), h[4], h[5]); };
   truckHome.forEach((_, i) => truckRest(i));
 
+  // ---------------------------------------------------------------- traffic on the access road (traffic.js)
+  // inbound, the jam stands from 5 m behind each in-lane's queue (lane 2's as the gate chapter lines it up, ours fourth)
+  // back to the edge of the land; in-lanes 4 and 5 have no queue at the gate, and jam further back. Outbound, stop and go
+  // in all four lanes, each tail clear of the trucks parked in the out-lanes; lane 7's set so that when the recap begins
+  // a follower JOIN.gap m behind it is JOIN.ahead m up the road from the dray (whose front is then at z 496.58)
+  const tailSlot = (l) => Math.max(l === G.inLane ? 10 : 0, ...truckHome.filter((h) => h[0] === 'q' && h[1] === l).map((h) => h[2]));
+  const inFrom = (l) => (l < 4 ? G.booth + 8 + G.slot * tailSlot(l) + 6.6 + 5 : [690, 712][l - 4]);
+  const GO = { 6: { P: 21, f: 0.6, v: 2.6, ph: 4 }, 7: { P: 24, f: 0.62, v: 2.4, ph: 11 }, 8: { P: 19, f: 0.55, v: 2.8, ph: 2 }, 9: { P: 26, f: 0.66, v: 2.3, ph: 17 } };
+  const recapT = STARTS[CUES.findIndex((c) => c.id === 'recap')];
+  const traffic = buildTraffic({
+    end: L.landZ,
+    lanes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((l) => (l < G.inLanes
+      ? { x: laneX(l), dir: -1, from: inFrom(l), trucks: 3 }
+      : { x: laneX(l), dir: 1, go: GO[l], trucks: 6, ...(l === G.outLane ? { meet: { T: recapT, z: 496.58 + JOIN.ahead, gap: JOIN.gap } } : { from: { 6: 600, 8: 500, 9: 545 }[l] }) })),
+  });
+  add(traffic.group); lampFns.push(traffic.lamps);
+
   // ---------------------------------------------------------------- rail: on-dock tracks with a train, the port lead
   const rails = add(new THREE.Group());
   const dockPaths = RL.onDock.map((x) => line(x, 50, x, 330));
@@ -477,7 +499,7 @@ export function buildPort() {
 
   const api = {
     world, holo, L, ship, heroSlot, sts, stsHang, rtg: rtgH, rtgHang: rtgHHang, box, onTop, utr, cart, utrRig, truck, chassis, truckRig, storm, train, lead,
-    routes, stops, slots, stackBox, stackTop, hatchHome, heroZ, utrSlot: cT.slot,
+    routes, stops, slots, stackBox, stackTop, hatchHome, heroZ, utrSlot: cT.slot, traffic,
     cranePose, utrPose, truckPose, truckQueued, truckRest, queueAt, lane2, queueS, crewPose, tugsAt, rtgHomeX,
     hideUtr: (i) => utrFleet.hide(i), hideTruck: (i) => truckFleet.hide(i), hideCrew: (i) => crewFleet.hide(i),
     // back to how the terminal stands when no chapter is using anything: every port chapter's enter calls this first
@@ -513,7 +535,7 @@ export function buildPort() {
       if (rtg3) { const w = rtgWork(rtgSpots.length, m, T); rtgH.root.position.x = rtgHomeX(m); rtgH.pose(w.pose); rtgHHang(w.box && K.L20); rtgH.root.userData.tints = w.box ? { box: w.box } : null; }
     },
     lamps(k) { for (const f of lampFns) f(k); for (const m of lampMats) m.color.copy(m.userData.base).multiplyScalar(k); },
-    frame(T) { water.userData.set(T); for (const s of solos) s.sync(); },
+    frame(T) { water.userData.set(T); traffic.at(T); for (const s of solos) s.sync(); },
   };
   api.reset();
   return api;

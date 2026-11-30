@@ -50,17 +50,20 @@ function crossingSignal() {
 export function buildTransload() {
   const world = new THREE.Group(), holo = new THREE.Group(), solos = [];
   const add = (o) => (world.add(o), o);
-  const flat = (w, d, x, z, y, kind) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), K.groundMat(kind))); m.position.set(x, y, z); m.receiveShadow = true; return m; };
+  // a flat laid over the grass takes a polygon offset: without one, in playback the grass came through every concrete flat
+  // at once, a frame at a time (the yard, the track's band and DC North's aprons blinked off)
+  const flat = (w, d, x, z, y, kind) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), y > 0 ? K.overlay(K.groundMat(kind)) : K.groundMat(kind))); m.position.set(x, y, z); m.receiveShadow = true; return m; };
   const rnd = K.mulberry(71);
 
   // ---------------------------------------------------------------- ground, yards, the road
   flat(6000, 6000, 0, 0, 0, 'grass');
   flat(170, 34, 0, 17, 0.016, 'concrete');
-  // DC North's yard, either side of the track's band (not under it: two concrete planes a few millimeters apart fight in
-  // the long shots)
+  // DC North's yard, either side of the track's band, and the band itself either side of the transload's yard (never one
+  // under another: two concrete planes a few millimeters apart fight, and their fine speckle differs, so it sparkles)
   flat(100, 10, DC.x, DC.z + 5, 0.016, 'concrete'); flat(100, 18, DC.x, 21, 0.016, 'concrete');
-  flat(640, 10, 15, TL.z, 0.011, 'concrete');
-  const road = (z0, z1) => { const m = add(new THREE.Mesh(K.ribbon(new K.Path([V(TL.road, 0, z0), V(TL.road, 0, (z0 + z1) / 2), V(TL.road, 0, z1)]), 8.5, { y: 0.02, step: 10 }), K.roadMat({ lanes: 2, width: 8.5 }))); m.receiveShadow = true; };
+  flat(220, 10, -195, TL.z, 0.011, 'concrete'); flat(250, 10, 210, TL.z, 0.011, 'concrete');
+  // the road 2 cm over the grass takes one too
+  const road = (z0, z1) => { const m = add(new THREE.Mesh(K.ribbon(new K.Path([V(TL.road, 0, z0), V(TL.road, 0, (z0 + z1) / 2), V(TL.road, 0, z1)]), 8.5, { y: 0.02, step: 10 }), K.overlay(K.roadMat({ lanes: 2, width: 8.5 })))); m.receiveShadow = true; };
   road(-900, TL.z - 5); road(TL.z + 5, 1400);
 
   // ---------------------------------------------------------------- the track: street track on site, ballast beyond

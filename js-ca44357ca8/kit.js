@@ -28,6 +28,16 @@ export function glow(color, k = 1) {
   return cache.get(key);
 }
 
+// antialiasing for the ground's and the road's fine detail, which the shader draws: a stripe c ± h and a dash pattern as
+// the share of the pixel's footprint fw they cover (box-filtered), and a per-cell speckle that fades to its mean once
+// its cells are under a pixel. Unfiltered, a 14 cm line or a 4 cm cell a few hundred meters out lands on a pixel one
+// frame and misses it the next, and the background blinks as the camera moves
+const AA = `
+float k_band(float x, float c, float h, float fw) { return clamp((min(x + fw * 0.5, c + h) - max(x - fw * 0.5, c - h)) / fw, 0.0, 1.0); }
+float k_dashF(float v, float on, float per) { return floor(v / per) * on + min(mod(v, per), on); }
+float k_dashes(float v, float on, float per, float fw) { return clamp((k_dashF(v + fw * 0.5, on, per) - k_dashF(v - fw * 0.5, on, per)) / fw, 0.0, 1.0); }
+float k_speck(vec2 p, float cells, float amp) { float f = clamp(length(fwidth(p)) * cells - 0.5, 0.0, 1.0); return mix(1.0 - amp * 0.5 + amp * k_hash12(floor(p * cells)), 1.0, f); }
+`;
 // ground: world-space variation so a large plane does not read as flat paint
 export function groundMat(kind, opts = {}) {
   const P = {
@@ -45,12 +55,13 @@ export function groundMat(kind, opts = {}) {
     sh.uniforms.uCa = { value: m.userData.ca }; sh.uniforms.uCb = { value: m.userData.cb };
     sh.uniforms.uS = { value: opts.s ?? P.s }; sh.uniforms.uJ = { value: P.joints }; sh.uniforms.uWet = { value: opts.wet ?? 0 };
     sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vW; uniform vec3 uCa; uniform vec3 uCb; uniform float uS; uniform float uJ; uniform float uWet;\n' + NOISE + sh.fragmentShader
+    sh.fragmentShader = 'varying vec3 vW; uniform vec3 uCa; uniform vec3 uCb; uniform float uS; uniform float uJ; uniform float uWet;\n' + NOISE + AA + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float n = k_fbm(vW.xz * uS) * 0.8 + k_vnoise(vW.xz * uS * 9.0) * 0.2;
-          float fine = k_hash12(floor(vW.xz * 22.0));
-          vec3 c = mix(uCb, uCa, smoothstep(0.25, 0.75, n)) * (0.92 + 0.16 * fine);
-          if (uJ > 0.5) { vec2 g = abs(fract(vW.xz / 6.0) - 0.5); c *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.006, min(g.x, g.y))); }
+          vec3 c = mix(uCb, uCa, smoothstep(0.25, 0.75, n)) * k_speck(vW.xz, 22.0, 0.16);
+          // the joints, 3.6 cm each side of the line, widen with the pixel's footprint and fade by as much (same average)
+          if (uJ > 0.5) { vec2 g = abs(fract(vW.xz / 6.0) - 0.5); float fw = max(fwidth(vW.x), fwidth(vW.z)) / 6.0, j = 0.006 + fw;
+            c *= 1.0 - 0.35 * (0.006 / j) * (1.0 - smoothstep(0.0, j, min(g.x, g.y))); }
           diffuseColor.rgb *= c; }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.22, uWet * smoothstep(0.45, 0.7, k_fbm(vW.xz * 0.08 + 3.0)));`);
@@ -66,20 +77,20 @@ export function roadMat({ lanes = 2, width = 7.4, dash = 3, gap = 9, edge = true
     sh.uniforms.uEdge = { value: edge ? 1 : 0 }; sh.uniforms.uCenter = { value: new THREE.Color(center) }; sh.uniforms.uWet = { value: wet };
     sh.vertexShader = 'varying vec2 vRUv; varying vec3 vW;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vRUv = uv;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec2 vRUv; varying vec3 vW; uniform float uLanes; uniform float uW; uniform vec2 uDash; uniform float uEdge; uniform vec3 uCenter; uniform float uWet;\n' + NOISE + sh.fragmentShader
+    sh.fragmentShader = 'varying vec2 vRUv; varying vec3 vW; uniform float uLanes; uniform float uW; uniform vec2 uDash; uniform float uEdge; uniform vec3 uCenter; uniform float uWet;\n' + NOISE + AA + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { float x = vRUv.x * uW, v = vRUv.y;
-          vec3 c = mix(vec3(0.075), vec3(0.11), k_fbm(vW.xz * 0.05)) * (0.9 + 0.2 * k_hash12(floor(vW.xz * 24.0)));
+        { float x = vRUv.x * uW, v = vRUv.y, fx = max(fwidth(x), 1e-4), fv = max(fwidth(v), 1e-4);
+          vec3 c = mix(vec3(0.075), vec3(0.11), k_fbm(vW.xz * 0.05)) * k_speck(vW.xz, 24.0, 0.2);
           float lw = uW / uLanes;
           // tire tracks: slightly darker, smoother bands in each lane
           for (float i = 0.0; i < 6.0; i++) { if (i >= uLanes) break; float cx = (i + 0.5) * lw; c *= 1.0 - 0.12 * (exp(-pow((x - cx - 0.9) * 2.2, 2.0)) + exp(-pow((x - cx + 0.9) * 2.2, 2.0))); }
-          float mk = 0.0; vec3 mc = vec3(0.82);
-          if (uEdge > 0.5) mk = max(mk, step(abs(x - 0.25), 0.07) + step(abs(x - (uW - 0.25)), 0.07));
-          float mid = uW * 0.5;
-          if (mod(uLanes, 2.0) < 0.5) { float d = abs(x - mid); if (d < 0.2 && d > 0.06) { mk = 1.0; mc = uCenter; } }
+          // the markings, each as the share of the pixel it covers: white edge lines and lane dashes, the yellow double center
+          float mk = 0.0, mid = uW * 0.5, yl = 0.0;
+          if (uEdge > 0.5) mk = k_band(x, 0.25, 0.07, fx) + k_band(x, uW - 0.25, 0.07, fx);
+          if (mod(uLanes, 2.0) < 0.5) yl = k_band(x, mid - 0.13, 0.07, fx) + k_band(x, mid + 0.13, 0.07, fx);
           for (float i = 1.0; i < 6.0; i++) { if (i >= uLanes) break; if (abs(i - uLanes * 0.5) < 0.1) continue;
-            if (abs(x - i * lw) < 0.07 && mod(v, uDash.x + uDash.y) < uDash.x) mk = 1.0; }
-          c = mix(c, mc * 0.75, clamp(mk, 0.0, 1.0));
+            mk += k_band(x, i * lw, 0.07, fx) * k_dashes(v, uDash.x, uDash.x + uDash.y, fv); }
+          c = mix(c, vec3(0.82) * 0.75, clamp(mk, 0.0, 1.0)); c = mix(c, uCenter * 0.75, clamp(yl, 0.0, 1.0));
           diffuseColor.rgb *= c; }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.18, uWet * smoothstep(0.4, 0.7, k_fbm(vW.xz * 0.1)));`);

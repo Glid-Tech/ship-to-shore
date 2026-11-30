@@ -1,5 +1,6 @@
-// The ship: a generic 366 m container ship (about 14,000 TEU), moored port side to. No real ship's name, colors or
-// layout. Local frame: bow at +x, the waterline at y = 0, centerline z = 0, port side -z (the quay side once moored).
+// The ship: a generic 366 m container ship (about 14,000 TEU), moored port side to. No real ship's colors or layout; its
+// name, Sobotka Express, is made up (no vessel of that name is listed). Local frame: bow at +x, the waterline at y = 0,
+// centerline z = 0, port side -z (the quay side once moored).
 // Bays count from the bow (odd numbers 20' slots, even numbers 40'), rows from the centerline (even to port, odd to
 // starboard), tiers on deck from 82. The deck load is instanced; work(fn) clears the slots already discharged.
 import * as THREE from 'three';
@@ -55,6 +56,48 @@ function hullGeo() {
   g.setIndex(idx); g.computeVertexNormals(); K.clean(g);
   return g;
 }
+// the name, in white on each bow and across the transom: letters on a canvas, on strips that follow the hull's own curve
+// a few centimeters proud of it (and a polygon offset), so the plating never shows through them
+export const NAME = 'SOBOTKA EXPRESS';
+function nameTex(text) {
+  const F = 200, font = `600 ${F}px Sora, system-ui, sans-serif`, c = document.createElement('canvas');
+  const pen = () => { const x = c.getContext('2d'); x.font = font; x.letterSpacing = '8px'; return x; };
+  c.width = Math.ceil(pen().measureText(text).width + F * 0.5); c.height = Math.round(F * 1.1);
+  const x = pen(); x.fillStyle = '#efede6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, c.width / 2, c.height * 0.54);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.aspect = c.width / c.height;
+  return t;
+}
+// a strip of points rows[i][j] (i along the letters' run, j from their foot up), u along and v up
+function strip(rows) {
+  const pos = [], uv = [], idx = [], n = rows.length, m = rows[0].length;
+  rows.forEach((r, i) => r.forEach((p, j) => { pos.push(p.x, p.y, p.z); uv.push(i / (n - 1), j / (m - 1)); }));
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + m; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); K.clean(g);
+  return g;
+}
+// on side s (-1 port, +1 starboard): w m of letters from y0 to y1, centered xc along the side (measured on the curve at
+// mid height), reading forward from outside: from the bow aft on the port side, from aft toward the bow to starboard
+function bowName(s, xc, y0, y1, w, off = 0.08) {
+  const ym = (y0 + y1) / 2, xs = [], ls = [0];
+  for (let x = 40; x <= 172; x += 0.5) xs.push(x);
+  for (let i = 1; i < xs.length; i++) ls.push(ls[i - 1] + Math.hypot(0.5, half(xs[i], ym) - half(xs[i - 1], ym)));
+  const xAt = (l) => { let i = 1; while (i < ls.length - 1 && ls[i] < l) i++; return xs[i - 1] + 0.5 * (l - ls[i - 1]) / (ls[i] - ls[i - 1]); };
+  const lc = ls[Math.round((xc - 40) / 0.5)], rows = [];
+  for (let i = 0; i <= 60; i++) {
+    const x = xAt(lc + (s < 0 ? 0.5 - i / 60 : i / 60 - 0.5) * w), col = [];
+    for (let j = 0; j <= 3; j++) { const y = y0 + (y1 - y0) * j / 3; col.push(V(x, y, s * (half(x, y) + off))); }
+    rows.push(col);
+  }
+  return strip(rows);
+}
+// across the transom, reading from astern (+z to the right), from y0 to y1
+function sternName(y0, y1, w, off = 0.08) {
+  const rows = [];
+  for (let i = 0; i <= 1; i++) { const z = (i - 0.5) * w, col = []; for (let j = 0; j <= 1; j++) { const y = y0 + (y1 - y0) * j; col.push(V(sternX(y) - off, y, z)); } rows.push(col); }
+  return strip(rows);
+}
+
 // the main deck: a flat strip between the deck edges
 function deckGeo() {
   const pos = [], idx = [];
@@ -76,6 +119,12 @@ export function containerShip({ seed = 260419, hero = { bay: 35, row: 6, tier: 8
   };
   hullMat.customProgramCacheKey = () => 'ship-hull-glow';
   const hullMesh = new THREE.Mesh(hullGeo(), hullMat); hullMesh.castShadow = hullMesh.receiveShadow = true; root.add(hullMesh);
+  // the name: 2.6 m capitals on each bow, 1.8 m across the transom; lit a little after dark, like the hull
+  const nameT = nameTex(NAME), nameMat = new THREE.MeshStandardMaterial({ map: nameT, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide, emissive: '#ffffff', emissiveMap: nameT, emissiveIntensity: 0 });
+  K.overlay(nameMat);
+  const capH = (cap) => cap / 0.66, named = (g) => { const o = new THREE.Mesh(g, nameMat); o.receiveShadow = true; root.add(o); };
+  for (const s of [-1, 1]) named(bowName(s, 110, 4.6, 4.6 + capH(2.6), capH(2.6) * nameT.userData.aspect));
+  named(sternName(5.4, 5.4 + capH(1.8), capH(1.8) * nameT.userData.aspect));
   const deck = new THREE.Mesh(deckGeo(), K.mat('#55605c', 0.85, 0.1)); deck.receiveShadow = true; root.add(deck);
   const W = K.mat('#e2e2dc', 0.6, 0.15), G = K.mat('#8d918f', 0.6, 0.35), D = K.mat('#2a2d2f', 0.7, 0.35), Y = K.mat('#c9a227', 0.55, 0.3), R = K.mat('#7a2a22', 0.6, 0.25);
   const HC = K.mat('#465a52', 0.7, 0.3), GLASS = K.mat('#101a20', 0.1, 0.85);
@@ -187,7 +236,7 @@ export function containerShip({ seed = 260419, hero = { bay: 35, row: 6, tier: 8
     heroKey,
     // clear every slot for which fn(slot) is true (already discharged); the rest show
     work(fn) { for (const { im, list } of fields) { list.forEach((s, i) => im.setMatrixAt(i, fn(s) ? zero : s.m)); im.instanceMatrix.needsUpdate = true; } },
-    lamps(k) { hullMat.emissiveIntensity = 1.2 * k; lamp.color.set('#ffe2b0').multiplyScalar(k); win.color.set('#ffd9a0').multiplyScalar(k * 0.8); navR.color.set('#ff2a1a').multiplyScalar(0.5 + k); navG.color.set('#2aff6a').multiplyScalar(0.5 + k); },
+    lamps(k) { hullMat.emissiveIntensity = 1.2 * k; nameMat.emissiveIntensity = 0.3 * k;lamp.color.set('#ffe2b0').multiplyScalar(k); win.color.set('#ffd9a0').multiplyScalar(k * 0.8); navR.color.set('#ff2a1a').multiplyScalar(0.5 + k); navG.color.set('#2aff6a').multiplyScalar(0.5 + k); },
   };
   return api;
 }

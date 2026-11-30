@@ -267,6 +267,77 @@ export function chassis20() {
   return { root, kingpin: 5.6, slot, roll: roller(wheels), lamps: (k) => scaleLamps([tail], k) };
 }
 
+// ---------------------------------------------------------------- road traffic, drawn by the hundred
+// the trucks and cars on the access road, seen from a hundred meters and more: a dozen boxes each, no round parts, and
+// their lamps as quads in one vertex-colored mesh (white heads, red tails, amber cab markers). Origin at the front
+// bumper, +z forward. Faces that touch stand 4 cm or more apart, or the depth buffer can't part them a kilometer out
+const roadLampMat = () => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.userData.base = new THREE.Color('#ffffff'); return m; };
+const HEAD = '#fff4dc', TAIL = '#ff2a1a', MARK = '#ffaa2a';
+// lamps [x, y, z, w, h, facing (+1 ahead, -1 astern), color] as one mesh
+function lampQuads(list, mat) {
+  const pos = [], col = [], c = new THREE.Color();
+  for (const [x, y, z, w, h, dir, color] of list) {
+    c.set(color);
+    const x0 = x - (dir * w) / 2, x1 = x + (dir * w) / 2, y0 = y - h / 2, y1 = y + h / 2;
+    for (const [px, py] of [[x0, y0], [x1, y0], [x1, y1], [x0, y0], [x1, y1], [x0, y1]]) { pos.push(px, py, z); col.push(c.r, c.g, c.b); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals(); K.clean(g); g.computeBoundingSphere();
+  const o = new THREE.Mesh(g, mat); o.castShadow = false; return o;
+}
+// what a road truck tows (TRAILERS[kind] = its body's length, or 0 for none): a 40', 20' or 45' box on a chassis, a 53'
+// dry van, a bare 40' chassis, or nothing (a bobtail)
+export const TRAILERS = { c40: 12.19, c20: 6.06, c45: 13.72, van: 16.15, bare: 12.19, bob: 0 };
+// a day cab with a trailer: the trailer's front sits 5.4 m back of the bumper; pose(kind) fits the trailer and returns
+// the rig's whole length. The cab's paint takes the fleet tint 'cab', the box or van's 'box'
+export function roadTruck() {
+  const root = new THREE.Group(), C = paint('#ffffff', 0.45, 0.3, 'cab'), Bx = paint('#ffffff', 0.6, 0.2, 'box');
+  const N = (c) => K.mat(c, 0.6, 0.3), ink = N('#26282a'), frameM = N('#767b7e'), glass = N('#141c22'), chrome = N('#b9bcbd');
+  const lamp = roadLampMat();
+  // the tractor: the dray's proportions (rear tandem 6.58 m back, frame to 7.83)
+  const p = new K.Build(); p.span(C, -1.22, 1.22, -3.83, 1.22, 3.05, -2.03); p.span(C, -1.0, 1.2, -2.03, 1.0, 2.1, -0.23); p.mesh(root);
+  const n = new K.Build();
+  n.span(glass, -1.0, 2.2, -2.09, 1.0, 2.85, -2.0); n.span(glass, -1.27, 2.2, -3.4, 1.27, 2.85, -2.2);
+  n.span(chrome, -0.72, 1.3, -0.24, 0.72, 1.92, -0.18); n.span(ink, -1.2, 0.55, -0.23, 1.2, 0.95, 0);
+  n.span(ink, -0.45, 0.72, -7.83, 0.45, 1.02, -0.23);
+  n.span(ink, -1.18, 0, -2.5, 1.18, 1.04, -1.46); n.span(ink, -1.25, 0, -7.75, 1.25, 1.04, -5.41);
+  n.mesh(root);
+  root.add(lampQuads([[-0.86, 1.55, -0.15, 0.24, 0.16, 1, HEAD], [0.86, 1.55, -0.15, 0.24, 0.16, 1, HEAD], [0, 2.98, -2.08, 1.2, 0.06, 1, MARK],
+    [-0.7, 0.9, -7.88, 0.14, 0.1, -1, TAIL], [0.7, 0.9, -7.88, 0.14, 0.1, -1, TAIL]], lamp));
+  // the trailer: a body and a frame one meter long (scaled to the kind), and its tandem, bumper and lamps at the rear
+  const trailer = new THREE.Group(); trailer.position.z = -5.4; root.add(trailer);
+  const bb = new K.Build(); bb.span(Bx, -1.219, 1.3, -1, 1.219, 1.3 + K.CH, 0); const body = bb.mesh().children[0]; trailer.add(body);
+  const fb = new K.Build(); fb.span(frameM, -1.15, 1.0, -1, 1.15, 1.28, 0); const frame = fb.mesh().children[0]; trailer.add(frame);
+  const rear = new THREE.Group(); trailer.add(rear);
+  const rb = new K.Build(); rb.span(ink, -1.25, 0, 0.6, 1.25, 1.0, 2.9); rb.span(ink, -1.15, 0.5, -0.32, 1.15, 0.68, -0.22); rb.mesh(rear);
+  rear.add(lampQuads([[-0.9, 1.1, -0.28, 0.2, 0.14, -1, TAIL], [0.9, 1.1, -0.28, 0.2, 0.14, -1, TAIL]], lamp));
+  const pose = (kind) => {
+    const len = TRAILERS[kind];
+    trailer.visible = len > 0; body.visible = kind !== 'bare';
+    body.scale.set(1, kind === 'van' ? 1.06 : 1, len || 1); frame.scale.z = (len || 1) + 0.2; rear.position.z = -len;
+    return len ? 5.4 + len + 0.22 : 7.83;
+  };
+  return { root, pose, lamps: (k) => scaleLamps([lamp], k) };
+}
+// a car 4.8 m long, 1.84 wide and 1.45 tall; scale its root for the rest (an SUV is taller, a pickup longer). Its paint
+// takes the fleet tint 'body'
+export function roadCar() {
+  const root = new THREE.Group(), C = paint('#ffffff', 0.35, 0.4, 'body');
+  const N = (c) => K.mat(c, 0.6, 0.3), ink = N('#1f2123'), glass = N('#16202a');
+  const lamp = roadLampMat();
+  const p = new K.Build(); p.span(C, -0.92, 0.32, -4.8, 0.92, 0.85, 0); p.span(C, -0.72, 1.38, -3.55, 0.72, 1.45, -1.75); p.mesh(root);
+  const n = new K.Build(), cab = new K.GB();
+  { const lo = [V(-0.86, 0.85, -3.9), V(0.86, 0.85, -3.9), V(0.86, 0.85, -1.3), V(-0.86, 0.85, -1.3)], hi = [V(-0.72, 1.38, -3.55), V(0.72, 1.38, -3.55), V(0.72, 1.38, -1.75), V(-0.72, 1.38, -1.75)];
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; cab.quad(lo[j], lo[i], hi[i], hi[j]); }
+    cab.quad(hi[0], hi[3], hi[2], hi[1]); }
+  n.shape(cab, glass);
+  n.span(ink, -0.88, 0, -1.25, 0.88, 0.64, -0.55); n.span(ink, -0.88, 0, -4.15, 0.88, 0.64, -3.45);
+  n.mesh(root);
+  root.add(lampQuads([[-0.62, 0.66, 0.04, 0.3, 0.12, 1, HEAD], [0.62, 0.66, 0.04, 0.3, 0.12, 1, HEAD], [-0.65, 0.74, -4.84, 0.3, 0.12, -1, TAIL], [0.65, 0.74, -4.84, 0.3, 0.12, -1, TAIL]], lamp));
+  return { root, len: 4.8, lamps: (k) => scaleLamps([lamp], k) };
+}
+
 // ---------------------------------------------------------------- harbor tug
 // origin at the waterline amidships, bow +z
 export function tug() {
